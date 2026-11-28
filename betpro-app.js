@@ -134,8 +134,17 @@ async function api(path, method='GET', body=null, requestOptions={}) {
 // ═══════════════════════════════════════════════
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function enc(s){ return encodeURIComponent(s||''); }
-function fmtDate(s){ if(!s) return ''; try{ return new Date(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(_){ return s; } }
-function fmtDT(s){ if(!s) return ''; try{ return new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(_){ return s; } }
+function betproParisFixtureTime(value){
+  if(value==null||value==='')return 'Horaire non communiqué';
+  // A date without an explicit time/offset cannot establish a Paris kick-off.
+  const raw=typeof value==='string'?value.trim():value;
+  if(typeof raw==='string'&&!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw))return 'Horaire non communiqué';
+  const d=new Date(raw);if(!Number.isFinite(d.getTime()))return 'Horaire non communiqué';
+  return d.toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric'})+' à '+d.toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+' (heure de Paris)';
+}
+function betproParisMatchTime(m){return betproParisFixtureTime(m?.start_time||m?.commence_time||m?.event_start_at||m?.startTime||m?.race_time||m?.raceTime);}
+function fmtDate(s){ if(!s) return ''; try{ return new Date(s).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(_){ return s; } }
+function fmtDT(s){ if(!s) return ''; try{ return new Date(s).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(_){ return s; } }
 
 // ── Date locale (France) — évite les décalages UTC autour de minuit ──
 function localDateStr(d){
@@ -3792,7 +3801,7 @@ function renderManualMatchResult(result,inputCtx){
  const name=betproFixtureTitle(inputCtx?.home,inputCtx?.away,'','-');
  if(!result?.found)return '<div class="card betpro-manual-result-card"><div class="betpro-manual-result-title">'+name+'</div>'+
   '<div class="betpro-manual-result-sub">'+esc(result?.reason||'Aucune sélection disponible dans les cotes consultées.')+'</div>'+betproExpertCardButton(betproExpertCardData(inputCtx,'Analyse manuelle'))+'</div>';
- const date=result.start_time?manualFormatDate(result.start_time):'Date non confirmée';
+ const date=betproParisMatchTime(result);
  const heading='<div class="betpro-manual-result-title">'+betproFixtureTitle(result.home,result.away,result.sport,'contre')+'</div>'+betproExpertCardButton(betproExpertCardData(result,'Analyse manuelle'))+
   '<div class="betpro-manual-result-sub">'+esc(date)+' · '+esc(result.competition||result.sport||'Compétition non indiquée')+'</div>';
  const rated=result.opportunities.map(o=>({o,res:computeDirection(o,{mode:'standard',bankroll:200,riskProfile:'conservateur'})}))
@@ -4185,7 +4194,7 @@ function betproLiveCard(m){
   return `<div class="betpro-real-live-card" data-live-key="${esc(key)}">
     <div class="betpro-real-live-head"><span class="betpro-real-live-flag">● EN DIRECT</span><span>${esc(betproLiveSportName(sport))} · ${esc(betproCompetitionWithCountry(m))}</span><span class="betpro-real-live-clock">${esc(lbl)}</span></div>
     <div class="betpro-real-live-body"><div class="betpro-real-live-name">${betproClassicSportIcon(sport)} ${betproFixtureTitle(m.home,m.away,sport)}</div>
-      <div class="betpro-real-live-meta"><span>Rencontre n° ${esc(id)}</span>${m.round?`<span>${esc(m.round)}</span>`:''}<span>Source : ${esc(source)}</span></div>
+      <div class="betpro-real-live-meta"><span><strong>Début prévu : ${esc(betproParisMatchTime(m))}</strong></span><span>Rencontre n° ${esc(id)}</span>${m.round?`<span>${esc(m.round)}</span>`:''}<span>Source : ${esc(source)}</span></div>
       <div class="betpro-real-live-score">${tennisScore||(hasScore?`${esc(String(score.home))} <span>:</span> ${esc(String(score.away))}`:sport.startsWith('tennis_')?'Jeux non transmis par ESPN':'Score non communiqué')}</div>
       <div class="betpro-real-live-sub">${m.source==='api-football'?'Minute officielle : '+esc(lbl):'Période et chronomètre officiels : '+esc(lbl)}${cards.length?' · Cartons : '+esc(cards.join(' ; ')):''}</div>
       <div class="betpro-real-live-actions"><button type="button" class="btn bp betpro-live-analyze-btn" onclick="betproAnalyzeRealLive('${esc(key)}', this)">Analyser ce match en direct</button><span>Analyse fondée sur les statistiques, pas seulement sur le score</span></div>
@@ -4993,8 +5002,7 @@ function betproClassicCard(match,idx){
   const competition=String(match.competition||match.sport_label||match.sport||'Rencontre');
   const score=match.score||null,scoreKnown=!!score&&(score.home!=null||score.away!=null);
   const isLive=!!match.is_live;
-  const startValue=match.start_time||match.event_start_at;
-  const start=startValue?betproClassicDate(startValue):(isLive?'En direct · coup d’envoi non transmis':'Horaire à confirmer'),sport=String(match.sport||'');
+  const start=betproParisMatchTime(match),sport=String(match.sport||'');
   const liveMinute=betproLiveMinuteLabel(match);
   const marketValue=verified?match.classic_value:null;
   const consistency=verified&&c.consensus_score!=null&&String(c.consensus_score).trim()!==''&&Number.isFinite(Number(c.consensus_score))?Math.max(0,Math.min(95,Math.round(Number(c.consensus_score)))):null;
@@ -5267,7 +5275,7 @@ function betproResultRow(row,mode='history'){
   const clean=t=>esc(String(t||''));
   const quote=row.odds!=null?' · Cote '+Number(row.odds).toLocaleString('fr-FR',{maximumFractionDigits:2}):'';
   const selected=row.selection?' · Sélection : '+clean(row.selection):'';
-  const date=row.start?'Rencontre : '+betproResultDate(row.start):'Date du match non conservée';
+  const date='Rencontre : '+betproParisFixtureTime(row.start);
   const proof=mode!=='scan'&&status!=='pending'&&row.score?' · Résultat confirmé : '+clean(row.score)+' ('+clean(row.resultSource||'source enregistrée')+')':'';
   return '<div class="betpro-results-row">'
     +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">'
@@ -7109,7 +7117,7 @@ function betproPoissonRenderFixtures(){
   const selected=p.selected===f?' is-selected':'';
   const market=betproPoissonTrustMarket(f,true);
   const when=f.mode==='live'?'EN DIRECT · '+(f.score?.home??'–')+' : '+(f.score?.away??'–')+
-   (f.minute!=null?' · '+esc(String(f.minute))+'e minute':''):betproPoissonFixtureDate(f.start_time);
+   (f.minute!=null?' · '+String(f.minute)+'e minute':'')+' · Début prévu : '+betproParisMatchTime(f):betproParisMatchTime(f);
   const follow=betproPoissonFollowCard(f),followId=follow?.id||'',wasFollowed=!!followId&&betproFollowSelected.has(followId);
   const options=p.openFollowKey===betproPoissonFixtureKey(f);
   const copyIcon='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>';
@@ -8977,7 +8985,7 @@ function lossMarketCards(items,period,filter){
       :'Cote recoupée et actuelle non disponible';
     const oddsAction=validPrice?'<button class="btn bs" style="margin-top:9px;border-color:rgba(255,147,105,.5);color:#ffb38a" data-odds="'+raw.toFixed(2)+'" onclick="lossRecoverySetOdds(this.dataset.odds,\'market\')">Calculer le montant avec cette cote</button>':'';
     return '<div class="card" style="padding:11px 13px;margin-bottom:8px;border-color:'+(multi?'rgba(255,147,105,.58)':'var(--bd)')+'">'
-     +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--dm);font-size:10px"><span>'+esc(e.competition||e.sport||'Sport')+'</span><span>'+date(e.start_time)+'</span></div>'
+     +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--dm);font-size:10px"><span>'+esc(e.competition||e.sport||'Sport')+'</span><span>'+esc(betproParisMatchTime(e))+'</span></div>'
      +'<div style="font-size:12px;font-weight:750;color:var(--tx);margin-top:4px">'+betproFixtureTitle(e.home_name,e.away_name,e.sport)+'</div>'
      +'<div style="font-size:10px;color:'+(multi?'#ff9369':'var(--mu)')+';margin-top:5px">'+info+'</div>'
      +oddsAction+'</div>';
@@ -9251,7 +9259,7 @@ async function lossAutoSearch(forcedOdds){
       +'<span style="font-family:var(--mo);font-size:10px;color:var(--mu)">Qualité '+Number(res.dataQualityScore||0).toFixed(0)+'/100</span></div>'
       +'<div class="lc-head"><div style="flex:1;min-width:0">'
       +'<div class="lc-teams">'+betproFixtureTitle(o.home_team,o.away_team,o._sport||o.sport_key||o.sport)+'</div>'
-      +'<div style="font-size:10px;color:var(--mu);margin:5px 0">'+esc(betproCompetitionWithCountry(o))+' · '+(o.start_time?esc(fmtDT(o.start_time)):'Horaire non fourni')+'</div>'
+      +'<div style="font-size:10px;color:var(--mu);margin:5px 0">'+esc(betproCompetitionWithCountry(o))+' · '+esc(betproParisMatchTime(o))+'</div>'
       +'<div style="font-size:12px;color:var(--am);font-weight:700">'+esc(select)+' @ '+Number(o.odds).toFixed(2)+'</div>'
       +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-top:10px">'
       +'<div class="tsm-cell"><div class="sv">'+prob.toFixed(1)+' %</div><label>Probabilité modèle</label></div>'
@@ -10356,7 +10364,7 @@ function tickerArticleRecommendationHtml(article,fixtures){
   &&Number.isFinite(observed)&&observed<=now+30000&&now-observed>=0&&now-observed<=maxAge;
  const recommendation=verified?tickerMatchMarketHtml(match):'';
  const statistical=tickerHistoricalHtml(match);
- const when=new Date(kickoff).toLocaleString('fr-FR',{timeZone:'Europe/Paris',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ const when=betproParisFixtureTime(match.event_start_at);
  return '<div class="ticker-news-related">'+
   '<div class="ticker-news-related-label">'+(recommendation||statistical?'ANALYSE BETPRO · RENCONTRE ASSOCIÉE':'RENCONTRE ASSOCIÉE · SANS SIGNAL VÉRIFIÉ')+'</div>'+
   '<div class="ticker-news-related-match">'+betproFixtureTitle(match.home_name,match.away_name,match.sport_key||match.sport,'contre')+' · '+esc(when)+'</div>'+
@@ -10545,7 +10553,7 @@ ${blocks}`}]
           <div class="ticker-title" id="ticker-t-${art._id||Math.random().toString(36).slice(2)}">${titleHtml}</div>
           ${displayDescription?`<div class="ticker-description">${esc(displayDescription.slice(0,220))}${displayDescription.length>220?'…':''}</div>`:''}
           ${art.source&&!tickerTechnicalNotice(art.source)?`<div class="ticker-meta">Source : ${esc(art.source)}</div>`:''}
-          ${dateStr?`<div class="ticker-meta">${art.is_match?'Rencontre le':'Publié le'} ${esc(dateStr)} (Paris)</div>`:''}
+          ${art.is_match?`<div class="ticker-meta">Rencontre : ${esc(betproParisFixtureTime(art._turfRaceId?art.published:art.event_start_at||art.start_time||art.commence_time))}</div>`:dateStr?`<div class="ticker-meta">Publié le ${esc(dateStr)} (Paris)</div>`:''}
           ${marketLine}
           ${newsInsight}
           ${art.is_match?betproExpertCardButton(betproExpertCardData(art,'Accueil · rencontres',{match:displayTitle})):''}
@@ -11544,7 +11552,7 @@ function renderDirectionCard(o, i, containerId) {
         <span class="bdg bgr">À CONFIRMER · MODÈLE DE COTES</span>
         <span class="bdg bsp">${esc(betproCompetitionWithCountry(o))}</span>
         <span class="bdg bmk">${mktLabel}</span>
-        ${o.start_time?`<span class="bdg bsr">${fmtDate(o.start_time)}</span>`:''}
+        <span class="bdg bsr">${esc(betproParisMatchTime(o))}</span>
         ${dataQualityScore?`<span class="bdg" style="background:rgba(78,106,138,.15);color:var(--mu)">Qualité des données : ${dataQualityScore}%</span>`:''}
       </div>
 
@@ -12828,7 +12836,7 @@ function hkjcOfficialLinks(date=hkjcInitDate()){
 }
 function hkjcPct(v){if(v==null||v==='')return'—';const n=Number(v);return Number.isFinite(n)?new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(n*100)+' %':'—';}
 function hkjcNum(v,d=2){if(v==null||v==='')return'—';const n=Number(v),digits=Math.max(0,Math.min(6,Number(d)||0));return Number.isFinite(n)?new Intl.NumberFormat('fr-FR',{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(n):'—';}
-function hkjcDateTime(v){if(!v)return'—';try{return new Date(v).toLocaleString('fr-FR',{timeZone:'Asia/Hong_Kong',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' HK';}catch(_){return esc(v);}}
+function hkjcDateTime(v){const paris=betproParisFixtureTime(v);if(paris==='Horaire non communiqué')return paris;return esc(paris)+' · '+esc(new Date(v).toLocaleString('fr-FR',{timeZone:'Asia/Hong_Kong',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+' HK';}
 function hkjcSetTrack(track,btn){hkjcTrack=track;document.querySelectorAll('#hkjc-track-buttons .fbtn').forEach(x=>x.classList.remove('on'));btn?.classList.add('on');hkjcRetryAfter=0;hkjcLoad();}
 function hkjcSetMarket(market,btn){hkjcMarket=market;document.querySelectorAll('#hkjc-market-buttons .fbtn').forEach(x=>x.classList.remove('on'));btn?.classList.add('on');hkjcRetryAfter=0;hkjcLoad();}
 async function hkjcInit(){
@@ -13060,7 +13068,7 @@ function turfRenderRaceCard(r) {
       </div>
       <div style="font-size:11px;color:var(--mu);margin-top:2px">${esc(r.race_name||'')}</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
-        <span class="bdg bsr">${r.time||'?'}</span>
+        <span class="bdg bsr">${esc(betproParisMatchTime(r))}</span>
         <span class="bdg bsp">${esc(r.discipline)}</span>
         ${r.distance?`<span class="bdg bsr">${r.distance}m</span>`:''}
         ${r.runners_count?`<span class="bdg bmk">${r.runners_count} partants</span>`:''}
