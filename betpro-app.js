@@ -143,6 +143,87 @@ function betproParisFixtureTime(value){
   return d.toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric'})+' à '+d.toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+' (heure de Paris)';
 }
 function betproParisMatchTime(m){return betproParisFixtureTime(m?.start_time||m?.commence_time||m?.event_start_at||m?.startTime||m?.race_time||m?.raceTime);}
+
+/* Ligne TV non bloquante, cache journalier mutualisé et données de diffusion vérifiées. */
+const betproTvCache=new Map(),betproTvPending=new Map(),betproTvLocalTimes=new Set();
+let betproTvObserver=null,betproTvMutation=null,betproTvQueue=Promise.resolve();
+function betproTvNorm(value){
+ let t=String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const aliases={'psg':'paris saint germain','paris sg':'paris saint germain','om':'marseille','olympique marseille':'marseille','olympique de marseille':'marseille','bayern munchen':'bayern munich','hamburger sv':'hambourg','hamburg':'hambourg','mainz 05':'mayence','mainz':'mayence','koln':'cologne','cologne':'cologne','germany':'allemagne','france':'france','wales':'pays de galles','japan':'japon','england':'angleterre','scotland':'ecosse','ireland':'irlande','spain':'espagne','italy':'italie','portugal':'portugal','netherlands':'pays bas','belgium':'belgique','parma':'parme','leeds united':'leeds','coventry city':'coventry','preston north end':'preston','norwich city':'norwich','real betis':'betis','athletic club':'athletic bilbao'};
+ t=t.replace(/\b(?:fc|cf|sc|afc|ac|sv|vfb|club de futbol)\b/g,' ').replace(/\s+/g,' ').trim();
+ return aliases[t]||t;
+}
+function betproTvTeam(a,b){
+ a=betproTvNorm(a);b=betproTvNorm(b);
+ if(!a||!b)return false;if(a===b)return true;
+ const shorter=a.length<=b.length?a:b,longer=a.length<=b.length?b:a;
+ return shorter.length>=5&&(' '+longer+' ').includes(' '+shorter+' ')&&!/^(paris|manchester|madrid|new york|los angeles|united|city|real|inter|saint|sporting|rangers)$/.test(shorter);
+}
+function betproTvCountry(value){
+ const t=betproTvNorm(value);
+ const map={fr:'France',fra:'France',france:'France',us:'États-Unis',usa:'États-Unis','united states':'États-Unis','etats unis':'États-Unis',ca:'Canada',canada:'Canada',gb:'Royaume-Uni',uk:'Royaume-Uni','united kingdom':'Royaume-Uni','royaume uni':'Royaume-Uni',angleterre:'Royaume-Uni',ecosse:'Royaume-Uni','pays de galles':'Royaume-Uni',de:'Allemagne',allemagne:'Allemagne',es:'Espagne',espagne:'Espagne',it:'Italie',italie:'Italie',pt:'Portugal',portugal:'Portugal',nl:'Pays-Bas','pays bas':'Pays-Bas',be:'Belgique',belgique:'Belgique',au:'Australie',australia:'Australie',australie:'Australie',jp:'Japon',japon:'Japon',hk:'Hong Kong','hong kong':'Hong Kong',br:'Brésil',brazil:'Brésil',bresil:'Brésil',ar:'Argentine',argentina:'Argentine',argentine:'Argentine',mx:'Mexique',mexico:'Mexique',mexique:'Mexique',irlande:'Irlande'};
+ return map[t]||'';
+}
+function betproTvSlot(m){
+ const start=m?.start_time||m?.commence_time||m?.event_start_at||m?.startTime||m?.race_time;
+ const home=m?.home_name||m?.home_team||m?.home||'',away=m?.away_name||m?.away_team||m?.away||'';
+ if(!home||!away)return '';
+ const info={home,away,start,sport:String(m.sport_key||m._sport||m.sport||''),country:String(m.country||betproLeagueCountry(m)||''),broadcasts:Array.isArray(m.tv_broadcasts)?m.tv_broadcasts:[]};
+ return '<div class="betpro-tv-line" style="font-size:11px;color:var(--mu);margin:4px 0;line-height:1.45" data-betpro-tv="'+esc(encodeURIComponent(JSON.stringify(info)))+'">Diffusion TV : non confirmée</div>';
+}
+async function betproTvRead(path,local=false){
+ const hit=betproTvCache.get(path),now=Date.now();if(hit&&hit.until>now)return hit.data;
+ if(betproTvPending.has(path))return betproTvPending.get(path);
+ if(local){const stamp=Math.floor(now/1800000);for(const k of betproTvLocalTimes)if(!k.startsWith(stamp+'|'))betproTvLocalTimes.delete(k);const id=stamp+'|'+path;if(!betproTvLocalTimes.has(id)&&betproTvLocalTimes.size>=5)return null;betproTvLocalTimes.add(id);}
+ const job=betproTvQueue.then(async()=>{let data=null;try{data=await api(path,'GET',null,{timeoutMs:10000});}catch(_){}if(betproTvCache.size>=24)betproTvCache.delete(betproTvCache.keys().next().value);betproTvCache.set(path,{until:Date.now()+(data?.ok?1800000:300000),data});return data;});
+ betproTvQueue=job.catch(()=>null);betproTvPending.set(path,job);
+ try{return await job;}finally{betproTvPending.delete(path);}
+}
+function betproTvMatch(v,m){
+ const time=Date.parse(m.start),t=Date.parse(v.start||'');if(!Number.isFinite(t)||Math.abs(time-t)>45*60000)return false;
+ const parts=String(v.name||'').split(/\s+(?:-|–|—|vs\.?|contre|\/)\s+/i);
+ if(parts.length!==2)return false;
+ return (betproTvTeam(parts[0],m.home)&&betproTvTeam(parts[1],m.away))||(betproTvTeam(parts[0],m.away)&&betproTvTeam(parts[1],m.home));
+}
+function betproTvPickLocal(rows,country){
+ const countries=String(country||'').split(/\s*\/\s*/).map(betproTvCountry).filter(Boolean);
+ const valid=(rows||[]).filter(x=>x?.channel&&betproTvCountry(x.country));
+ const fr=valid.filter(x=>betproTvCountry(x.country)==='France');
+ const selected=fr.length?fr:valid.filter(x=>countries.includes(betproTvCountry(x.country)));
+ if(!selected.length)return null;
+ return{channels:[...new Set(selected.map(x=>String(x.channel)))].slice(0,4),country:[...new Set(selected.map(x=>betproTvCountry(x.country)))].join(' / '),source:'ESPN'};
+}
+async function betproTvPaint(el){
+ if(el.dataset.tvBusy==='1')return;el.dataset.tvBusy='1';
+ try{
+  const m=JSON.parse(decodeURIComponent(el.dataset.betproTv)),time=Date.parse(m.start||'');
+  if(!Number.isFinite(time)||Math.abs(time-Date.now())>7*86400000)return;
+  const date=frenchDateStrClient(new Date(time)),guide=await betproTvRead('/api/tv/schedule?date='+enc(date));
+  const channels=[...new Set((guide?.listings||[]).filter(x=>betproTvMatch(x,m)).map(x=>x.channel).filter(Boolean))].slice(0,4);
+  let picked=channels.length?{channels,country:'France',source:'TVSports'}:betproTvPickLocal(m.broadcasts,m.country);
+  if(!picked&&m.sport&&el.isConnected&&betproTvCountry(m.country.split('/')[0])){
+   const local=await betproTvRead('/api/tv/local?date='+enc(date)+'&sport='+enc(m.sport),true);
+   const rows=(local?.listings||[]).filter(x=>betproTvMatch(x,m)).flatMap(x=>x.channels||[]);
+   picked=betproTvPickLocal(rows,m.country);
+  }
+  if(!el.isConnected)return;
+  if(picked){el.textContent='Diffusion TV ('+picked.country+') : '+picked.channels.join(' · ');el.title='Source : '+picked.source+(picked.country==='France'?'':' · disponibilité en France non confirmée');}
+  else {el.textContent='Diffusion TV : non confirmée';const a=document.createElement('a');a.href='https://www.tvsports.fr/';a.target='_blank';a.rel='noopener noreferrer';a.textContent=' · Programme TV';a.style.color='inherit';el.appendChild(a);}
+ }catch(_){}finally{delete el.dataset.tvBusy;}
+}
+function betproTvRegister(root){
+ if(!root||root.nodeType!==1)return;
+ for(const el of [...(root.matches?.('[data-betpro-tv]')?[root]:[]),...(root.querySelectorAll?.('[data-betpro-tv]')||[])]){if(betproTvObserver)betproTvObserver.observe(el);else if(el.getBoundingClientRect().top<innerHeight+100)void betproTvPaint(el);}
+}
+function betproTvInit(){
+ if(betproTvMutation)return;
+ if('IntersectionObserver' in window)betproTvObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){betproTvObserver.unobserve(e.target);void betproTvPaint(e.target);}},{rootMargin:'100px'});
+ const root=document.body;if(!root)return;
+ betproTvMutation=new MutationObserver(records=>{for(const r of records)for(const e of r.addedNodes)betproTvRegister(e);});
+ betproTvMutation.observe(root,{childList:true,subtree:true});betproTvRegister(root);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',betproTvInit,{once:true});else betproTvInit();
+
 function fmtDate(s){ if(!s) return ''; try{ return new Date(s).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(_){ return s; } }
 function fmtDT(s){ if(!s) return ''; try{ return new Date(s).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(_){ return s; } }
 
@@ -3803,7 +3884,7 @@ function renderManualMatchResult(result,inputCtx){
   '<div class="betpro-manual-result-sub">'+esc(result?.reason||'Aucune sélection disponible dans les cotes consultées.')+'</div>'+betproExpertCardButton(betproExpertCardData(inputCtx,'Analyse manuelle'))+'</div>';
  const date=betproParisMatchTime(result);
  const heading='<div class="betpro-manual-result-title">'+betproFixtureTitle(result.home,result.away,result.sport,'contre')+'</div>'+betproExpertCardButton(betproExpertCardData(result,'Analyse manuelle'))+
-  '<div class="betpro-manual-result-sub">'+esc(date)+' · '+esc(result.competition||result.sport||'Compétition non indiquée')+'</div>';
+  '<div class="betpro-manual-result-sub">'+esc(date)+' · '+esc(result.competition||result.sport||'Compétition non indiquée')+'</div>'+betproTvSlot(result);
  const rated=result.opportunities.map(o=>({o,res:computeDirection(o,{mode:'standard',bankroll:200,riskProfile:'conservateur'})}))
   .filter(x=>x.res.shouldDisplay&&x.res.direction==='play')
   .sort((a,b)=>(Number(b.res.reliabilityScore)||0)-(Number(a.res.reliabilityScore)||0)||
@@ -4195,6 +4276,7 @@ function betproLiveCard(m){
     <div class="betpro-real-live-head"><span class="betpro-real-live-flag">● EN DIRECT</span><span>${esc(betproLiveSportName(sport))} · ${esc(betproCompetitionWithCountry(m))}</span><span class="betpro-real-live-clock">${esc(lbl)}</span></div>
     <div class="betpro-real-live-body"><div class="betpro-real-live-name">${betproClassicSportIcon(sport)} ${betproFixtureTitle(m.home,m.away,sport)}</div>
       <div class="betpro-real-live-meta"><span><strong>Début prévu : ${esc(betproParisMatchTime(m))}</strong></span><span>Rencontre n° ${esc(id)}</span>${m.round?`<span>${esc(m.round)}</span>`:''}<span>Source : ${esc(source)}</span></div>
+      ${betproTvSlot(m)}
       <div class="betpro-real-live-score">${tennisScore||(hasScore?`${esc(String(score.home))} <span>:</span> ${esc(String(score.away))}`:sport.startsWith('tennis_')?'Jeux non transmis par ESPN':'Score non communiqué')}</div>
       <div class="betpro-real-live-sub">${m.source==='api-football'?'Minute officielle : '+esc(lbl):'Période et chronomètre officiels : '+esc(lbl)}${cards.length?' · Cartons : '+esc(cards.join(' ; ')):''}</div>
       <div class="betpro-real-live-actions"><button type="button" class="btn bp betpro-live-analyze-btn" onclick="betproAnalyzeRealLive('${esc(key)}', this)">Analyser ce match en direct</button><span>Analyse fondée sur les statistiques, pas seulement sur le score</span></div>
@@ -5061,6 +5143,7 @@ function betproClassicCard(match,idx){
     <div class="dir-body"><div class="dir-match">${betproClassicSportIcon(sport)} ${betproFixtureTitle(home,away,sport)}</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px"><span class="bdg bsp">${esc(betproCompetitionWithCountry(match))}</span><span class="bdg bmk">${marketType}</span>
       <span class="bdg bsr">${esc(start)}</span>${isLive?'<span class="bdg blv">EN DIRECT</span>':''}${isLive&&liveMinute?`<span class="bdg blv" style="font-weight:800">${esc(liveMinute)}</span>`:''}${realScore}</div>
+      ${betproTvSlot(match)}
       <div class="dir-sel"><span class="dir-sel-name">${esc(chosenLabel)}</span>${oddsBlock}${pBlock}${evBlock}</div>
       <div style="font:500 10px var(--mo);color:#cbd6e9;margin-top:5px">${bettingLabel}</div>
       ${betproExpertCardButton(betproExpertCardData(match,'Scan Classique / calendrier',{selection:hasMarket?fav:'',odds:price>1?price:null,probability:hasMarket?probabilityLabel+' selon les bookmakers : '+prob:''}))}
@@ -7125,7 +7208,7 @@ function betproPoissonRenderFixtures(){
    '<button type="button" class="betpro-poisson-fixture-main" onclick="betproPoissonSelectFixture('+i+')" aria-pressed="'+(selected?'true':'false')+'">'+
     '<span class="betpro-poisson-fixture-meta">'+esc(betproPoissonSportLabel(f.sport))+' · '+esc(betproCompetitionWithCountry(f))+'</span>'+
     '<span class="betpro-poisson-fixture-names">'+betproFixtureTitle(f.home,f.away,f.sport,'VS')+'</span>'+
-    '<span class="betpro-poisson-fixture-time">'+esc(when)+' · '+esc(f.source)+'</span>'+
+    '<span class="betpro-poisson-fixture-time">'+esc(when)+' · '+esc(f.source)+'</span>'+betproTvSlot(f)+
     '<span data-poisson-model-signal>'+betproPoissonFixtureSignal(f)+'</span>'+
     betproPoissonFixtureQuickFacts(f)+
     '<span class="betpro-poisson-open-label">'+(f.mode==='live'?'ANALYSER LE DIRECT':'ANALYSER LA RENCONTRE')+'</span>'+
@@ -8986,7 +9069,7 @@ function lossMarketCards(items,period,filter){
     const oddsAction=validPrice?'<button class="btn bs" style="margin-top:9px;border-color:rgba(255,147,105,.5);color:#ffb38a" data-odds="'+raw.toFixed(2)+'" onclick="lossRecoverySetOdds(this.dataset.odds,\'market\')">Calculer le montant avec cette cote</button>':'';
     return '<div class="card" style="padding:11px 13px;margin-bottom:8px;border-color:'+(multi?'rgba(255,147,105,.58)':'var(--bd)')+'">'
      +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--dm);font-size:10px"><span>'+esc(e.competition||e.sport||'Sport')+'</span><span>'+esc(betproParisMatchTime(e))+'</span></div>'
-     +'<div style="font-size:12px;font-weight:750;color:var(--tx);margin-top:4px">'+betproFixtureTitle(e.home_name,e.away_name,e.sport)+'</div>'
+     +'<div style="font-size:12px;font-weight:750;color:var(--tx);margin-top:4px">'+betproFixtureTitle(e.home_name,e.away_name,e.sport)+'</div>'+betproTvSlot(e)
      +'<div style="font-size:10px;color:'+(multi?'#ff9369':'var(--mu)')+';margin-top:5px">'+info+'</div>'
      +oddsAction+'</div>';
   }).join('');
@@ -9259,7 +9342,7 @@ async function lossAutoSearch(forcedOdds){
       +'<span style="font-family:var(--mo);font-size:10px;color:var(--mu)">Qualité '+Number(res.dataQualityScore||0).toFixed(0)+'/100</span></div>'
       +'<div class="lc-head"><div style="flex:1;min-width:0">'
       +'<div class="lc-teams">'+betproFixtureTitle(o.home_team,o.away_team,o._sport||o.sport_key||o.sport)+'</div>'
-      +'<div style="font-size:10px;color:var(--mu);margin:5px 0">'+esc(betproCompetitionWithCountry(o))+' · '+esc(betproParisMatchTime(o))+'</div>'
+      +'<div style="font-size:10px;color:var(--mu);margin:5px 0">'+esc(betproCompetitionWithCountry(o))+' · '+esc(betproParisMatchTime(o))+'</div>'+betproTvSlot(o)
       +'<div style="font-size:12px;color:var(--am);font-weight:700">'+esc(select)+' @ '+Number(o.odds).toFixed(2)+'</div>'
       +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-top:10px">'
       +'<div class="tsm-cell"><div class="sv">'+prob.toFixed(1)+' %</div><label>Probabilité modèle</label></div>'
@@ -10554,6 +10637,7 @@ ${blocks}`}]
           ${displayDescription?`<div class="ticker-description">${esc(displayDescription.slice(0,220))}${displayDescription.length>220?'…':''}</div>`:''}
           ${art.source&&!tickerTechnicalNotice(art.source)?`<div class="ticker-meta">Source : ${esc(art.source)}</div>`:''}
           ${art.is_match?`<div class="ticker-meta">Rencontre : ${esc(betproParisFixtureTime(art._turfRaceId?art.published:art.event_start_at||art.start_time||art.commence_time))}</div>`:dateStr?`<div class="ticker-meta">Publié le ${esc(dateStr)} (Paris)</div>`:''}
+          ${art.is_match&&!art._turfRaceId?betproTvSlot(art):''}
           ${marketLine}
           ${newsInsight}
           ${art.is_match?betproExpertCardButton(betproExpertCardData(art,'Accueil · rencontres',{match:displayTitle})):''}
@@ -11556,6 +11640,7 @@ function renderDirectionCard(o, i, containerId) {
         ${dataQualityScore?`<span class="bdg" style="background:rgba(78,106,138,.15);color:var(--mu)">Qualité des données : ${dataQualityScore}%</span>`:''}
       </div>
 
+      ${betproTvSlot(o)}
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
         <span style="font-family:var(--mo);font-size:13px;font-weight:700;color:var(--tx)">${esc(selDisplay)}</span>
         <span style="font-family:var(--mo);font-size:20px;font-weight:700;color:var(--am)">@ ${o.odds||'?'}</span>
