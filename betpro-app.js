@@ -187,11 +187,17 @@ function betproTvMatch(v,m){
 }
 function betproTvPickLocal(rows,country){
  const countries=String(country||'').split(/\s*\/\s*/).map(betproTvCountry).filter(Boolean);
- const valid=(rows||[]).filter(x=>x?.channel&&betproTvCountry(x.country));
- const fr=valid.filter(x=>betproTvCountry(x.country)==='France');
- const selected=fr.length?fr:valid.filter(x=>countries.includes(betproTvCountry(x.country)));
+ const valid=(Array.isArray(rows)?rows:[]).filter(x=>x?.channel&&String(x.channel).trim()).map(x=>({channel:String(x.channel).trim(),country:betproTvCountry(x.country)||String(x.country||'').trim()}));
+ const fr=valid.filter(x=>x.country==='France');
+ const local=valid.filter(x=>countries.includes(x.country));
+ const selected=fr.length?fr:local.length?[...local,...valid.filter(x=>!countries.includes(x.country))]:valid;
  if(!selected.length)return null;
- return{channels:[...new Set(selected.map(x=>String(x.channel)))].slice(0,4),country:[...new Set(selected.map(x=>betproTvCountry(x.country)))].join(' / '),source:'ESPN'};
+ const unique=new Map();
+ for(const x of selected){const k=x.channel.toLowerCase()+'|'+x.country.toLowerCase();if(!unique.has(k))unique.set(k,x);}
+ const shown=[...unique.values()].slice(0,4);
+ const regions=[...new Set(shown.map(x=>x.country).filter(Boolean))];
+ const same=regions.length===1&&shown.every(x=>x.country===regions[0]);
+ return{channels:same?shown.map(x=>x.channel):shown.map(x=>x.channel+' ('+(x.country||'pays non indiqué')+')'),country:same?regions[0]:'International',source:'ESPN'};
 }
 async function betproTvPaint(el){
  if(el.dataset.tvBusy==='1')return;el.dataset.tvBusy='1';
@@ -201,10 +207,10 @@ async function betproTvPaint(el){
   const date=frenchDateStrClient(new Date(time)),guide=await betproTvRead('/api/tv/schedule?date='+enc(date));
   const channels=[...new Set((guide?.listings||[]).filter(x=>betproTvMatch(x,m)).map(x=>x.channel).filter(Boolean))].slice(0,4);
   let picked=channels.length?{channels,country:'France',source:'TVSports'}:betproTvPickLocal(m.broadcasts,m.country);
-  if(!picked&&m.sport&&el.isConnected&&betproTvCountry(m.country.split('/')[0])){
+  if(!picked&&m.sport&&el.isConnected){
    const local=await betproTvRead('/api/tv/local?date='+enc(date)+'&sport='+enc(m.sport),true);
    const rows=(local?.listings||[]).filter(x=>betproTvMatch(x,m)).flatMap(x=>x.channels||[]);
-   picked=betproTvPickLocal(rows,m.country);
+   picked=betproTvPickLocal([...(m.broadcasts||[]),...rows],m.country);
   }
   if(!el.isConnected)return;
   const label=el.querySelector('.betpro-tv-text')||el;
