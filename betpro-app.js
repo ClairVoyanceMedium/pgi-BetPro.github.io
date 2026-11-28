@@ -208,7 +208,7 @@ async function betproTvPaint(el){
   }
   if(!el.isConnected)return;
   if(picked){el.textContent='Diffusion TV ('+picked.country+') : '+picked.channels.join(' · ');el.title='Source : '+picked.source+(picked.country==='France'?'':' · disponibilité en France non confirmée');}
-  else {el.textContent='Diffusion TV : non confirmée';const a=document.createElement('a');a.href='https://www.tvsports.fr/';a.target='_blank';a.rel='noopener noreferrer';a.textContent=' · Programme TV';a.style.color='inherit';el.appendChild(a);}
+  else {el.textContent='Diffusion TV : non confirmée';el.title='Programme français consulté si disponible ; absence de confirmation ne signifie pas absence de diffusion.';}
  }catch(_){}finally{delete el.dataset.tvBusy;}
 }
 function betproTvRegister(root){
