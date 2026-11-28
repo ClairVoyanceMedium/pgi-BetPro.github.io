@@ -169,7 +169,7 @@ function betproTvSlot(m){
  const home=m?.home_name||m?.home_team||m?.home||'',away=m?.away_name||m?.away_team||m?.away||'';
  if(!home||!away)return '';
  const info={home,away,start,sport:String(m.sport_key||m._sport||m.sport||''),country:String(m.country||betproLeagueCountry(m)||''),broadcasts:Array.isArray(m.tv_broadcasts)?m.tv_broadcasts:[]};
- return '<div class="betpro-tv-line" style="font-size:11px;color:var(--mu);margin:4px 0;line-height:1.45" data-betpro-tv="'+esc(encodeURIComponent(JSON.stringify(info)))+'">Diffusion TV : non confirmée</div>';
+ return '<div class="betpro-tv-line" style="display:flex;align-items:flex-start;gap:6px;font-size:11px;color:var(--mu);margin:4px 0;line-height:1.45" data-betpro-tv="'+esc(encodeURIComponent(JSON.stringify(info)))+'"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m8 2 4 4 4-4M9 22h6"/></svg><span class="betpro-tv-text">Diffusion TV : non confirmée</span></div>';
 }
 async function betproTvRead(path,local=false){
  const hit=betproTvCache.get(path),now=Date.now();if(hit&&hit.until>now)return hit.data;
@@ -207,8 +207,9 @@ async function betproTvPaint(el){
    picked=betproTvPickLocal(rows,m.country);
   }
   if(!el.isConnected)return;
-  if(picked){el.textContent='Diffusion TV ('+picked.country+') : '+picked.channels.join(' · ');el.title='Source : '+picked.source+(picked.country==='France'?'':' · disponibilité en France non confirmée');}
-  else {el.textContent='Diffusion TV : non confirmée';el.title='Programme français consulté si disponible ; absence de confirmation ne signifie pas absence de diffusion.';}
+  const label=el.querySelector('.betpro-tv-text')||el;
+  if(picked){label.textContent='Diffusion TV ('+picked.country+') : '+picked.channels.join(' · ');el.title='Source : '+picked.source+(picked.country==='France'?'':' · disponibilité en France non confirmée');}
+  else {label.textContent='Diffusion TV : non confirmée';el.title='Programme français consulté si disponible ; absence de confirmation ne signifie pas absence de diffusion.';}
  }catch(_){}finally{delete el.dataset.tvBusy;}
 }
 function betproTvRegister(root){
@@ -6078,14 +6079,53 @@ function ttsInit(){
  chatMicInit();
 }
 function ttsClean(text){
- return String(text||'').replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g,'$1')
- .replace(/https?:\/\/\S+/g,' ').replace(/[\x60*_#~]/g,' ')
- .replace(/(\d+)\.(\d+)/g,'$1 virgule $2').replace(/(\d+)%/g,'$1 pourcent')
- .replace(/(\d+)\s*€/g,'$1 euros').replace(/\bBTTS\b/gi,'les deux équipes marquent')
- .replace(/\bEPL\b/g,'Premier League').replace(/\bUCL\b/g,'Ligue des Champions')
- .replace(/\bO\/U\b/g,'Over Under').replace(/\b1X2\b/g,'un X deux')
- .replace(/[→·—|]/g,',').replace(/\n{2,}/g,'. ').replace(/\n/g,' ')
- .replace(/\s{2,}/g,' ').trim().slice(0,7000);
+ let s=String(text||'').normalize('NFC')
+  .replace(/\r\n?/g,'\n')
+  .replace(/!\[([^\]]*)\]\([^)]+\)/g,'$1')
+  .replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^)]+\)/gi,'$1')
+  .replace(/https?:\/\/[^\s<]+/gi,' ')
+  .replace(/<[^>\n]*>/g,' ')
+  .replace(/&(?:nbsp|amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi,x=>/^&amp;$/i.test(x)?' et ':' ')
+  .replace(/^\s*\|?[\s:|-]*-{2,}[\s:|-]*\|?\s*$/gm,'')
+  .replace(/^[ \t]*(?:#{1,6}\s*|>\s*|[-*+•▪◦‣]\s+|\d{1,3}[.)]\s+)/gm,'')
+  .replace(/^[ \t]*(?:\[\s*[xX ]\s*\]\s*)/gm,'')
+  .replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\uFE0E\uFE0F\u200D\u20E3])/gu,' ')
+  .replace(/[✓✔✗✘☐☑☒●○■□◆◇►▶▷★☆]/g,' ')
+  .replace(/[\x60*_#~\\]+/g,' ')
+  .replace(/\bBTTS\b/gi,'les deux équipes marquent')
+  .replace(/\bEPL\b/g,'Premier League').replace(/\bUCL\b/g,'Ligue des champions')
+  .replace(/\bO\s*\/\s*U\b/gi,'plus ou moins')
+  .replace(/\b1X2\b/gi,'un, nul ou deux')
+  .replace(/\bvs\.?(?=\s|$)/gi,'contre')
+  .replace(/\b(\d{1,2})[hH:](\d{2})(?=\s|$|[.,;!?])/g,'$1 heures $2')
+  .replace(/\b(\d{1,2})\s*[hH]\s*(\d{2})\b/g,'$1 heures $2')
+  .replace(/\b(\d{1,2})[hH]\b/g,'$1 heures')
+  .replace(/(\d+(?:[.,]\d+)?)\s*%/g,'$1 pour cent')
+  .replace(/(\d+(?:[.,]\d+)?)\s*€/g,'$1 euros')
+  .replace(/(\d+(?:[.,]\d+)?)\s*[°º](?=\s|$|[.,;!?])/g,'$1 degrés')
+  .replace(/\b[nN][°º]\s*(\d+)/g,'numéro $1')
+  .replace(/(\d+)\.(\d+)/g,'$1 virgule $2')
+  .replace(/(\d+),(\d+)/g,'$1 virgule $2')
+  .replace(/(\d)\s*[’′]\s*(?=\s|$|[.,;!?])/g,'$1 minutes')
+  .replace(/\b(\d+)\s*[-–—:]\s*(\d+)\b/g,'$1 à $2')
+  .replace(/(^|[\s(=])[-−]\s*(?=\d)/g,'$1moins ')
+  .replace(/(^|[\s(=])\+\s*(?=\d)/g,'$1plus ')
+  .replace(/≥/g,' supérieur ou égal à ').replace(/≤/g,' inférieur ou égal à ')
+  .replace(/>/g,' supérieur à ').replace(/</g,' inférieur à ')
+  .replace(/±/g,' plus ou moins ').replace(/=/g,' égale ')
+  .replace(/×/g,' fois ').replace(/÷/g,' divisé par ')
+  .replace(/(\d)\s*\/\s*(\d)/g,'$1 sur $2')
+  .replace(/@(?=\s*\d)/g,'cote ')
+  .replace(/&/g,' et ')
+  .replace(/[→←↔⇒➜➔·•|–—−]/g,', ')
+  .replace(/[-/]/g,' ')
+  .replace(/[\[\]{}()«»“”"<>@^$%€+=:;!?…]/g,c=>/[!?;:]/.test(c)?c: c==='…'?'. ':' ')
+  .replace(/\n+/g,'. ')
+  .replace(/[^\p{L}\p{N}\p{M}\s.,;:!?ʼ’']/gu,' ')
+  .replace(/\s+([.,;:!?])/g,'$1')
+  .replace(/(?:[.,;:!?]\s*){2,}/g,m=>m.includes('?')?'? ':m.includes('!')?'! ':'. ')
+  .replace(/^[\s.,;:!?]+/,'').replace(/\s{2,}/g,' ').trim();
+ return s.slice(0,7000);
 }
 function ttsChunks(text){
  const words=ttsClean(text).split(/\s+/).filter(Boolean),parts=[];let part='';
