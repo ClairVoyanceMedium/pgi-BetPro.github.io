@@ -4336,7 +4336,7 @@ a{color:var(--neon);text-decoration:none}
   <div class="card results-pro-panel">
     <div class="ct">&#128202; Suivi des pronostics</div>
     <div class="bg results-pro-actions" style="flex-wrap:wrap">
-      <button class="btn bs" onclick="loadResults()">&#128260; Actualiser</button>
+      <button class="btn bs" onclick="loadResults()">&#128260; Actualiser</button><button type="button" class="btn bs" id="betpro-results-reset" onclick="clearResults()" style="border-color:rgba(255,103,103,.5);color:var(--re);white-space:normal">Remettre les résultats à zéro</button>
       <button class="btn bp" type="button" id="betpro-results-verify" onclick="betproVerifyResultsNow()">Vérifier les scores</button>
     </div>
   </div>
@@ -5329,7 +5329,7 @@ a{color:var(--neon);text-decoration:none}
     </div>
   </div>
 </div>
-<script defer src="./betpro-app.js?v=20261128-international-tv-v312"></script>
+<script defer src="./betpro-app.js?v=20261128-results-reset-v313"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
