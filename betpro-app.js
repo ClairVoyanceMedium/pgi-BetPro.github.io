@@ -4276,7 +4276,7 @@ function betproLiveCard(m){
   return `<div class="betpro-real-live-card" data-live-key="${esc(key)}">
     <div class="betpro-real-live-head"><span class="betpro-real-live-flag">● EN DIRECT</span><span>${esc(betproLiveSportName(sport))} · ${esc(betproCompetitionWithCountry(m))}</span><span class="betpro-real-live-clock">${esc(lbl)}</span></div>
     <div class="betpro-real-live-body"><div class="betpro-real-live-name">${betproClassicSportIcon(sport)} ${betproFixtureTitle(m.home,m.away,sport)}</div>
-      <div class="betpro-real-live-meta"><span><strong>Début prévu : ${esc(betproParisMatchTime(m))}</strong></span><span>Rencontre n° ${esc(id)}</span>${m.round?`<span>${esc(m.round)}</span>`:''}<span>Source : ${esc(source)}</span></div>
+      <div class="betpro-real-live-meta"><span><strong>Début prévu : ${esc(betproParisMatchTime(m))}</strong></span>${m.round?`<span>${esc(m.round)}</span>`:''}<span>Source : ${esc(source)}</span></div>
       ${betproTvSlot(m)}
       <div class="betpro-real-live-score">${tennisScore||(hasScore?`${esc(String(score.home))} <span>:</span> ${esc(String(score.away))}`:sport.startsWith('tennis_')?'Jeux non transmis par ESPN':'Score non communiqué')}</div>
       <div class="betpro-real-live-sub">${m.source==='api-football'?'Minute officielle : '+esc(lbl):'Période et chronomètre officiels : '+esc(lbl)}${cards.length?' · Cartons : '+esc(cards.join(' ; ')):''}</div>
@@ -6564,7 +6564,7 @@ function betproExpertRunCard(x){
  if(!input||!btn){toast('Chat Expert indisponible : recharge la page.','err');return;}
  if(btn.disabled){if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat');document.getElementById('chat-wrap')?.scrollIntoView({block:'end'});toast('Une recherche Chat Expert est déjà en cours.','err');return;}
  const match=x.home&&x.away?x.home+' contre '+x.away:x.match;
- const parts=[x.origin&&'Rubrique : '+x.origin,x.sport&&'Sport : '+x.sport,x.competition&&'Compétition : '+x.competition,x.date&&'Date/heure : '+x.date,x.race_id&&'Identifiant course : '+x.race_id,x.selection&&'Sélection affichée : '+x.selection,x.odds!=null&&'Cote affichée : '+x.odds,x.probability&&'Indicateur affiché : '+x.probability,x.score&&'Score affiché : '+x.score,x.score_home!=null&&x.score_away!=null&&'Score affiché : '+x.score_home+'-'+x.score_away,x.minute!=null&&'Période affichée : '+x.minute].filter(Boolean);
+ const parts=[x.origin&&'Rubrique : '+x.origin,x.sport&&'Sport : '+x.sport,x.competition&&'Compétition : '+x.competition,x.date&&'Date/heure : '+x.date,x.selection&&'Sélection affichée : '+x.selection,x.odds!=null&&'Cote affichée : '+x.odds,x.probability&&'Indicateur affiché : '+x.probability,x.score&&'Score affiché : '+x.score,x.score_home!=null&&x.score_away!=null&&'Score affiché : '+x.score_home+'-'+x.score_away,x.minute!=null&&'Période affichée : '+x.minute].filter(Boolean);
  const ctx={};for(const k of ['home','away','competition','score_home','score_away','minute'])if(x[k]!=null&&x[k]!=='')ctx[k]=x[k];
  const sport=betproPoissonFixtureSport(x.sport||'');if(sport)ctx.sport=sport;else if(x.sport)ctx.sport=x.sport;
  if(x.date)ctx.start_time=x.date;
