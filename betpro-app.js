@@ -4892,10 +4892,10 @@ function betproFollowPaint(){
 }
 async function betproFollowRefresh(){
  if(betproResultsResetBusy)return;
- const resetSequence=betproResultsSequence;
+ const resetSequence=betproResultsResetEpoch;
  try{const d=await api('/api/results/tracked','GET',null,{noCache:true,timeoutMs:15000});
   if(!d?.ok)throw Error(d?.error||'Suivi non disponible');
-  if(betproResultsResetBusy||resetSequence!==betproResultsSequence)return;
+  if(betproResultsResetBusy||resetSequence!==betproResultsResetEpoch)return;
   betproFollowKnownItems=Array.isArray(d.items)?d.items:[];
   betproFollowSelected=new Set(betproFollowKnownItems.map(x=>x.id));betproFollowPaint();
   betproOutsiderNotifyTrackedCards();
@@ -4907,11 +4907,11 @@ async function betproToggleFollow(btn,id){
  if(!btn||btn.disabled||betproResultsResetBusy)return;
  const card=betproFollowCatalog.get(id);
  if(!card){toast('Sélection indisponible : relance un scan.','err');return;}
- const resetSequence=betproResultsSequence;
+ const resetSequence=betproResultsResetEpoch;
  const remove=betproFollowSelected.has(id);btn.disabled=true;btn.textContent='Enregistrement…';
  try{const d=await api('/api/results/tracked','POST',{action:remove?'remove':'add',card},{timeoutMs:20000});
   if(!d?.ok)throw Error(d?.error||'Enregistrement impossible');
-  if(betproResultsResetBusy||resetSequence!==betproResultsSequence)return;
+  if(betproResultsResetBusy||resetSequence!==betproResultsResetEpoch)return;
   betproFollowKnownItems=Array.isArray(d.items)?d.items:[];
   betproFollowSelected=new Set(betproFollowKnownItems.map(x=>x.id));
   toast(remove?'Pronostic retiré du suivi.':'Pronostic ajouté au suivi.','ok');
@@ -5642,12 +5642,12 @@ function betproRenderResults(primary,advanced,oldAnalysis,remoteLabel,stats){
 }
 // L'ancien bouton "Vider" reste compatible, mais n'efface que le cache historique
 // du serveur; le bouton n'est plus présenté comme supprimant tous les historiques.
-let betproResultsResetBusy=false;
+let betproResultsResetBusy=false,betproResultsResetEpoch=0;
 async function clearResults(){
  if(betproResultsResetBusy)return;
  if(!confirm('Remettre tous tes résultats à zéro ?\n\nLes sélections en attente, les matchs terminés et les statistiques personnelles cumulées repartiront de zéro sur tous tes appareils. La mémoire sportive et les modèles Benter et Poisson resteront intacts.\n\nConfirmer la remise à zéro ?'))return;
  const btn=document.getElementById('betpro-results-reset');
- betproResultsResetBusy=true;++betproResultsSequence;
+ betproResultsResetBusy=true;++betproResultsSequence;++betproResultsResetEpoch;
  if(btn){btn.disabled=true;btn.textContent='Réinitialisation…';}
  let success=false;
  try{
