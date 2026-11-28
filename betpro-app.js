@@ -4891,8 +4891,11 @@ function betproFollowPaint(){
  });
 }
 async function betproFollowRefresh(){
+ if(betproResultsResetBusy)return;
+ const resetSequence=betproResultsSequence;
  try{const d=await api('/api/results/tracked','GET',null,{noCache:true,timeoutMs:15000});
   if(!d?.ok)throw Error(d?.error||'Suivi non disponible');
+  if(betproResultsResetBusy||resetSequence!==betproResultsSequence)return;
   betproFollowKnownItems=Array.isArray(d.items)?d.items:[];
   betproFollowSelected=new Set(betproFollowKnownItems.map(x=>x.id));betproFollowPaint();
   betproOutsiderNotifyTrackedCards();
@@ -4901,12 +4904,14 @@ async function betproFollowRefresh(){
  }catch(e){console.warn('Suivi non disponible',e?.message||e);}
 }
 async function betproToggleFollow(btn,id){
- if(!btn||btn.disabled)return;
+ if(!btn||btn.disabled||betproResultsResetBusy)return;
  const card=betproFollowCatalog.get(id);
  if(!card){toast('Sélection indisponible : relance un scan.','err');return;}
+ const resetSequence=betproResultsSequence;
  const remove=betproFollowSelected.has(id);btn.disabled=true;btn.textContent='Enregistrement…';
  try{const d=await api('/api/results/tracked','POST',{action:remove?'remove':'add',card},{timeoutMs:20000});
   if(!d?.ok)throw Error(d?.error||'Enregistrement impossible');
+  if(betproResultsResetBusy||resetSequence!==betproResultsSequence)return;
   betproFollowKnownItems=Array.isArray(d.items)?d.items:[];
   betproFollowSelected=new Set(betproFollowKnownItems.map(x=>x.id));
   toast(remove?'Pronostic retiré du suivi.':'Pronostic ajouté au suivi.','ok');
@@ -5637,10 +5642,30 @@ function betproRenderResults(primary,advanced,oldAnalysis,remoteLabel,stats){
 }
 // L'ancien bouton "Vider" reste compatible, mais n'efface que le cache historique
 // du serveur; le bouton n'est plus présenté comme supprimant tous les historiques.
+let betproResultsResetBusy=false;
 async function clearResults(){
-  if(!confirm('Effacer seulement les anciennes analyses du cache serveur ? Les historiques de cartes et de scans restent conservés.'))return;
-  try{await api('/api/results','DELETE');toast('Ancien cache vidé ; historiques préservés.','ok');loadResults();}
-  catch(e){toast('Erreur : '+e.message,'err');}
+ if(betproResultsResetBusy)return;
+ if(!confirm('Remettre tous tes résultats à zéro ?\n\nLes sélections en attente, les matchs terminés et les statistiques personnelles cumulées repartiront de zéro sur tous tes appareils. La mémoire sportive et les modèles Benter et Poisson resteront intacts.\n\nConfirmer la remise à zéro ?'))return;
+ const btn=document.getElementById('betpro-results-reset');
+ betproResultsResetBusy=true;++betproResultsSequence;
+ if(btn){btn.disabled=true;btn.textContent='Réinitialisation…';}
+ let success=false;
+ try{
+  const d=await api('/api/results/reset','POST',{confirmation:'RESET_PERSONAL_RESULTS'},{timeoutMs:20000,noCache:true});
+  if(!d?.ok||!d.reset_at)throw Error(d?.error||'Remise à zéro non confirmée');
+  betproFollowKnownItems=Array.isArray(d.items)?d.items:[];
+  betproFollowSelected=new Set(betproFollowKnownItems.map(x=>x.id));
+  try{localStorage.removeItem(BETPRO_OUTSIDER_FOLLOW_CACHE_KEY);}catch(_){}
+  BETPRO_OUTSIDER_NOTIFIED.clear();
+  betproFinishedOpen=false;betproAnalyticsOpen=false;betproResultsLastVerify=0;
+  betproFollowPaint();betproLivePageRefreshFollowIndicators();
+  success=true;toast('Résultats et statistiques personnelles remis à zéro.','ok');
+ }catch(e){toast('Remise à zéro non confirmée : '+(e?.message||'erreur serveur'),'err');}
+ finally{
+  betproResultsResetBusy=false;
+  if(btn){btn.disabled=false;btn.textContent='Remettre les résultats à zéro';}
+  if(success)await loadResults();
+ }
 }
 // Le suivi et ses statistiques utilisent exclusivement les cartes sélectionnées.
 function betproChosenResultRow(item){
@@ -5726,6 +5751,7 @@ function betproRenderChosenResults(items,stats){
 }
 
 async function loadResults(options={}){
+ if(betproResultsResetBusy)return;
  const target=document.getElementById('res-cnt');if(!target)return;
  const seq=++betproResultsSequence;
  betproResultsLastSync=Date.now();
