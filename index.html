@@ -3817,18 +3817,14 @@ a{color:var(--neon);text-decoration:none}
       <img src="./betpro-icon-192.png" alt="" class="betpro-mobile-app-icon" width="38" height="38" decoding="async">
       <span class="betpro-mobile-wordmark">PGI<span class="ldot">•</span>BETPRO</span>
     </button>
-    <div class="betpro-mobile-status" aria-label="Télémétrie des services Cloudflare et Odds API : réseau, quota, clé et contrôle">
-      <div id="m-cf-badge" style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:4px;border:1px solid rgba(44,64,96,.6);background:rgba(6,8,16,.6)">
+    <div class="betpro-mobile-status" aria-label="État du serveur, latence, crédits de cotes et heure de Paris">
+      <div id="m-cf-badge" title="État de connexion au serveur Cloudflare" style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:4px;border:1px solid rgba(44,64,96,.6);background:rgba(6,8,16,.6)">
         <div id="m-cf-dot" style="width:5px;height:5px;border-radius:50%;background:var(--dm);flex-shrink:0"></div>
-        <span id="m-cf-lbl" style="font-size:8px;font-family:var(--mo);font-weight:700;color:var(--dm)">CF</span>
+        <span id="m-cf-lbl" style="font-size:8px;font-family:var(--mo);font-weight:700;color:var(--dm)">Serveur --</span>
       </div>
-      <div id="m-odds-badge" style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:4px;border:1px solid rgba(44,64,96,.6);background:rgba(6,8,16,.6)">
-        <div id="m-odds-dot" style="width:5px;height:5px;border-radius:50%;background:var(--dm);flex-shrink:0"></div>
-        <span id="m-odds-lbl" style="font-size:8px;font-family:var(--mo);font-weight:700;color:var(--dm)">OA</span>
-      </div>
-      <span class="betpro-tech-pill" id="m-tech-lat" title="Latence réseau aller-retour du contrôle API (ms)" aria-label="Latence API">LAT --</span>
-      <span class="betpro-tech-pill" id="m-tech-cr" title="Crédits Odds API restants" aria-label="Crédits Odds API">CR --</span>
-      <span class="betpro-tech-pill" id="m-tech-check" title="Heure du dernier contrôle des services, pas des cotes" aria-label="Dernier contrôle">CTRL --</span>
+      <span class="betpro-tech-pill" id="m-tech-lat" title="Latence réseau aller-retour du contrôle API (ms)" aria-label="Latence API">-- ms</span>
+      <span class="betpro-tech-pill" id="m-tech-cr" title="Crédits Odds API restants" aria-label="Crédits Odds API">Crédits --</span>
+      <time class="betpro-tech-pill" id="m-tech-paris" title="Date et heure actuelles de Paris, heure d’été et d’hiver automatiques" aria-label="Date et heure de Paris" style="color:#dce7f3">--/--/-- --:--</time>
     </div>
   </div>
   <button type="button" class="betpro-refresh-btn" onclick="betproRefreshAll(this)" aria-label="Actualiser tout le site BetPro" title="Actualiser tout le site BetPro">
@@ -5329,7 +5325,7 @@ a{color:var(--neon);text-decoration:none}
     </div>
   </div>
 </div>
-<script defer src="./betpro-app.js?v=20261128-results-reset-v314"></script>
+<script defer src="./betpro-app.js?v=20261129-header-clock-v315"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
