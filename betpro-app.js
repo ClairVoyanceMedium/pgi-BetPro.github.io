@@ -6680,6 +6680,26 @@ function betproPoissonFixtureDate(value){
   if(!Number.isFinite(t))return'Heure non confirmée';
   return new Date(t).toLocaleString('fr-FR',{timeZone:'Europe/Paris',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 }
+// Horaire dédié aux cartes Poisson : réutilise le format Paris des autres cartes.
+function betproPoissonStartValue(event){
+ const raw=event?.liveRaw;
+ const values=[event?.start_time,event?.event_start_at,event?.commence_time,event?.startTime,event?.date,raw?.start_time,raw?.event_start_at,raw?.commence_time,raw?.startTime,raw?.date];
+ for(const value of values){
+  const v=typeof value==='string'?value.trim():value;
+  if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)&&Number.isFinite(Date.parse(v)))return new Date(v).toISOString();
+  if(typeof v==='number'&&Number.isFinite(v)&&v>=946684800&&v<=4102444800000){
+   const d=new Date(v<100000000000?v*1000:v);
+   if(Number.isFinite(d.getTime()))return d.toISOString();
+  }
+ }
+ return '';
+}
+function betproPoissonScheduleHtml(f){
+ const start=betproPoissonStartValue(f),label=start?betproParisFixtureTime(start):'Horaire non communiqué';
+ const prefix=f?.mode==='live'?'Début prévu : ':'';
+ const icon='<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+ return '<span class="betpro-poisson-fixture-time" style="display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;width:100%;font-size:14px;font-weight:800;line-height:1.5;color:#f5e5db">'+icon+(start?'<time datetime="'+esc(start)+'">'+esc(prefix+label)+'</time>':'<span>'+esc(label)+'</span>')+'</span>';
+}
 function betproPoissonSetPickerStatus(message){
   const x=document.getElementById('betpro-poisson-fixture-status');
   if(x)x.textContent=message;
@@ -6697,7 +6717,7 @@ function betproPoissonNormalizeFixture(event,origin,mode){
   if(mode==='live'&&!['football','basketball','nfl','hockey','baseball','tennis','rugby'].includes(sport))return null;
   const home=String(event.home||event.home_name||event.home_team||'').trim(),
     away=String(event.away||event.away_name||event.away_team||'').trim(),
-    start=String(event.start_time||event.event_start_at||event.commence_time||''),
+    start=betproPoissonStartValue(event)||String(event.start_time||event.event_start_at||event.commence_time||event.startTime||''),
     competition=String(event.competition||event.sport_title||event.sport_label||'').trim();
   if(!home||!away||betproPoissonNormalizeName(home)===betproPoissonNormalizeName(away))return null;
   const at=Date.parse(start),now=Date.now();
@@ -7273,8 +7293,7 @@ function betproPoissonRenderFixtures(){
  container.innerHTML=rows.map(({f,i})=>{
   const selected=p.selected===f?' is-selected':'';
   const market=betproPoissonTrustMarket(f,true);
-  const when=f.mode==='live'?'EN DIRECT · '+(f.score?.home??'–')+' : '+(f.score?.away??'–')+
-   (f.minute!=null?' · '+String(f.minute)+'e minute':'')+' · Début prévu : '+betproParisMatchTime(f):betproParisMatchTime(f);
+  const liveStatus=f.mode==='live'?'EN DIRECT · '+(f.score?.home??'–')+' : '+(f.score?.away??'–')+(f.minute!=null?' · '+String(f.minute)+'e minute':''):'';
   const follow=betproPoissonFollowCard(f),followId=follow?.id||'',wasFollowed=!!followId&&betproFollowSelected.has(followId);
   const options=p.openFollowKey===betproPoissonFixtureKey(f);
   const copyIcon='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>';
@@ -7282,7 +7301,8 @@ function betproPoissonRenderFixtures(){
    '<button type="button" class="betpro-poisson-fixture-main" onclick="betproPoissonSelectFixture('+i+')" aria-pressed="'+(selected?'true':'false')+'">'+
     '<span class="betpro-poisson-fixture-meta">'+esc(betproPoissonSportLabel(f.sport))+' · '+esc(betproCompetitionWithCountry(f))+'</span>'+
     '<span class="betpro-poisson-fixture-names">'+betproFixtureTitle(f.home,f.away,f.sport,'VS')+'</span>'+
-    '<span class="betpro-poisson-fixture-time">'+esc(when)+' · '+esc(f.source)+'</span>'+betproTvSlot(f)+
+    betproPoissonScheduleHtml(f)+betproTvSlot(f)+
+    '<span class="betpro-poisson-fixture-meta" style="padding:0;font-size:10px;font-weight:600;letter-spacing:0">'+esc([liveStatus,f.source].filter(Boolean).join(' · '))+'</span>'+
     '<span data-poisson-model-signal>'+betproPoissonFixtureSignal(f)+'</span>'+
     betproPoissonFixtureQuickFacts(f)+
     '<span class="betpro-poisson-open-label">'+(f.mode==='live'?'ANALYSER LE DIRECT':'ANALYSER LA RENCONTRE')+'</span>'+
@@ -7704,6 +7724,14 @@ function betproPoissonResultActionsEnsure(){
  const panel=result?.querySelector(':scope > .betpro-poisson-panel');
  if(!panel||!f)return;
  const key=betproPoissonFixtureKey(f);
+ let schedule=panel.querySelector(':scope > .betpro-poisson-result-schedule');
+ const scheduleHtml=betproPoissonScheduleHtml(f);
+ if(!schedule){
+  schedule=document.createElement('div');schedule.className='betpro-poisson-result-schedule';schedule.style.margin='8px 0';
+  const heading=panel.querySelector(':scope > .betpro-poisson-match')||panel.querySelector(':scope > .betpro-poisson-head');
+  if(heading)heading.insertAdjacentElement('afterend',schedule);else panel.prepend(schedule);
+ }
+ if(schedule.dataset.scheduleHtml!==scheduleHtml){schedule.dataset.scheduleHtml=scheduleHtml;schedule.innerHTML=scheduleHtml;}
  let row=panel.querySelector(':scope > .betpro-poisson-result-actions');
  if(row&&row.dataset.fixtureKey===key){betproPoissonResultActionsPaint();return;}
  if(row)row.remove();
@@ -7714,7 +7742,7 @@ function betproPoissonResultActionsEnsure(){
  follow.textContent='Suivre le résultat';follow.setAttribute('aria-pressed','false');
  follow.addEventListener('click',()=>betproPoissonResultFollow(follow));
  buttons.append(follow);row.appendChild(buttons);
- const match=panel.querySelector(':scope > .betpro-poisson-match');
+ const match=schedule||panel.querySelector(':scope > .betpro-poisson-match');
  if(match)match.insertAdjacentElement('afterend',row);
  else panel.querySelector(':scope > .betpro-poisson-head')?.insertAdjacentElement('afterend',row)
    ||panel.prepend(row);
