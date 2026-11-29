@@ -11241,6 +11241,21 @@ function bookieModalSave() {
   toast(name + ' sauvegardé', 'ok');
 }
 
+// Horloge du bandeau mobile : heure civile de Paris, indépendante du réseau.
+const betproHeaderParisFormatter=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function betproHeaderParisClock(){
+ const el=document.getElementById('m-tech-paris');if(!el)return;
+ const now=new Date(),parts=Object.fromEntries(betproHeaderParisFormatter.formatToParts(now).map(p=>[p.type,p.value]));
+ const label=parts.day+'/'+parts.month+'/'+parts.year+' '+parts.hour+':'+parts.minute;
+ if(el.textContent!==label){el.textContent=label;el.setAttribute('datetime',now.toISOString());el.setAttribute('aria-label','Date et heure de Paris : '+label);}
+}
+function betproHeaderParisInit(){
+ betproHeaderParisClock();
+ setInterval(()=>{if(!document.hidden)betproHeaderParisClock();},10000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)betproHeaderParisClock();});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',betproHeaderParisInit,{once:true});else betproHeaderParisInit();
+
 let betproBadgesLoading=false,betproLastBadgeCheck=0;
 async function initStatusBadges() {
   if(betproBadgesLoading||document.hidden)return;
@@ -11269,23 +11284,21 @@ async function initStatusBadges() {
     const keyLabel=validKeys?(active+1)+'/'+total:'--';
     const checked=checkTime();
     setDot('cf-dot',green);setLbl('cf-label','CLOUDFLARE',green);setInfo('cf-info','API joignable');
-    setDot('m-cf-dot',green);setLbl('m-cf-lbl','CF',green);
+    setDot('m-cf-dot',green);setLbl('m-cf-lbl','Serveur OK',green);
+    const mobileServer=document.getElementById('m-cf-badge');if(mobileServer)mobileServer.title='API Cloudflare joignable. Dernier contrôle réussi : '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'})+' (Paris).';
     setDot('odds-dot',oaColor);setLbl('odds-label','ODDS API',oaColor);setInfo('odds-info',oaLabel);
-    setDot('m-odds-dot',oaColor);setLbl('m-odds-lbl','OA',oaColor);
-    setTech('m-tech-lat','LAT '+latency+'ms',latencyColor,'Temps aller-retour API : '+latency+' ms (pas le temps de calcul Cloudflare seul)');
-    setTech('m-tech-cr','CR '+(hasCredits?credits.toLocaleString('fr-FR'):'--'),oaColor,'Crédits Odds API restants');
-    setTech('m-tech-check','CTRL '+checked,green,'Dernier contrôle API réussi à '+checked+', sans indication de fraîcheur des cotes');
+    setTech('m-tech-lat',latency+' ms',latencyColor,'Temps aller-retour API : '+latency+' ms (pas le temps de calcul Cloudflare seul)');
+    setTech('m-tech-cr','Crédits '+(hasCredits?credits.toLocaleString('fr-FR'):'--'),oaColor,hasCredits?'Crédits Odds API restants : '+credits.toLocaleString('fr-FR'):'Quota Odds API inconnu');
     setTech('sb-tech-lat','Latence : '+latency+' ms',latencyColor);
     setTech('sb-tech-check','Contrôle : '+checked,green);
   } catch(error) {
     const checked=checkTime();
     setDot('cf-dot',red);setLbl('cf-label','CLOUDFLARE',red);setInfo('cf-info','API indisponible');
-    setDot('m-cf-dot',red);setLbl('m-cf-lbl','CF',red);
+    setDot('m-cf-dot',red);setLbl('m-cf-lbl','Serveur HS',red);
+    const mobileServer=document.getElementById('m-cf-badge');if(mobileServer)mobileServer.title='Contrôle API Cloudflare échoué. Service momentanément non joignable depuis ce navigateur.';
     setDot('odds-dot',muted);setLbl('odds-label','ODDS API',muted);setInfo('odds-info','État inconnu');
-    setDot('m-odds-dot',muted);setLbl('m-odds-lbl','OA',muted);
-    setTech('m-tech-lat','LAT --',muted,'Latence non mesurable : requête échouée');
-    setTech('m-tech-cr','CR --',muted,'Quota indisponible, ne signifie pas épuisé');
-    setTech('m-tech-check','CTRL !'+checked,red,'Contrôle API échoué à '+checked);
+    setTech('m-tech-lat','-- ms',muted,'Latence non mesurable : requête échouée');
+    setTech('m-tech-cr','Crédits --',muted,'Quota indisponible, ne signifie pas épuisé');
     setTech('sb-tech-lat','Latence : --',muted);
     setTech('sb-tech-check','Contrôle échoué : '+checked,red);
   } finally {betproBadgesLoading=false;}
