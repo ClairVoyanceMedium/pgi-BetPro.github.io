@@ -5376,12 +5376,14 @@ function ranking(r){if(!r||r.rank==null||r.points==null)return 'Classement non c
 function render(d){if(!d)return;const fresh=Date.now()-Date.parse(d.checked_at||'')<48*3600000;
 fixture('bp-psg-next',d.next,'Prochain match non confirmé');
 el('bp-psg-l1').textContent=fresh?ranking(d.league):'Classement à actualiser';
-const eliminated=d.champions_status==='eliminated'&&fresh;
-el('bp-psg-ucl-rank').textContent=eliminated?'Éliminé / disqualifié':fresh?ranking(d.champions):'Classement à actualiser';
+const date=new Date(),season=date.getUTCFullYear()-(date.getUTCMonth()<6?1:0);
+const eliminated=d.champions_status==='eliminated'&&Number(d.season)===season;
+const phase=d.champions_phase&&d.champions_phase!=='Phase de ligue'?d.champions_phase:null;
+el('bp-psg-ucl-rank').textContent=eliminated?'Éliminé / disqualifié':fresh?(phase||ranking(d.champions)):'Classement à actualiser';
 fixture('bp-psg-ucl',eliminated?null:d.ucl,eliminated?'Éliminé / disqualifié':'Aucun prochain match annoncé');
 const checked=new Date(d.checked_at||0);el('bp-psg-source').textContent=(d.partial?'Dernières données vérifiées · ':'Calendrier ESPN · ')+(Number.isFinite(checked.getTime())?checked.toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'actualisation indisponible');}
-function loadSaved(){try{const d=JSON.parse(localStorage.getItem(cacheKey)||'null');if(d&&Date.now()-Date.parse(d.checked_at)<48*3600000)return d;}catch(_){}return seed;}
-async function refresh(){if(!el('s-live')?.classList.contains('on')||pending||Date.now()-last<15*60000||document.hidden)return;pending=true;last=Date.now();try{const d=await api('/api/psg/panel','GET',null,{timeoutMs:22000});if(!d?.ok)throw Error('Source indisponible');if(!d.next&&!d.ucl&&!d.league&&!d.champions){render(loadSaved());return;}render(d);try{localStorage.setItem(cacheKey,JSON.stringify(d));}catch(_){}}catch(_){render(loadSaved());}finally{pending=false;}}
+function loadSaved(){try{const d=JSON.parse(localStorage.getItem(cacheKey)||'null');if(d){const now=new Date(),season=now.getUTCFullYear()-(now.getUTCMonth()<6?1:0);if(Date.now()-Date.parse(d.checked_at)<48*3600000||d.champions_status==='eliminated'&&Number(d.season)===season)return d;}}catch(_){}return seed;}
+async function refresh(){if(!el('s-live')?.classList.contains('on')||pending||Date.now()-last<15*60000||document.hidden)return;pending=true;last=Date.now();try{const d=await api('/api/psg/panel','GET',null,{timeoutMs:22000});if(!d?.ok)throw Error('Source indisponible');if(!d.next&&!d.ucl&&!d.league&&!d.champions&&d.champions_status!=='eliminated'){render(loadSaved());return;}const previous=loadSaved();if(d.champions_status==='unconfirmed'&&previous.champions_status==='eliminated'&&Number(d.season)===Number(previous.season))d.champions_status='eliminated';render(d);try{localStorage.setItem(cacheKey,JSON.stringify(d));}catch(_){}}catch(_){render(loadSaved());}finally{pending=false;}}
 function init(){const section=el('s-live');if(!section)return;render(loadSaved());new MutationObserver(refresh).observe(section,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);refresh();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
