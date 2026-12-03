@@ -3805,6 +3805,26 @@ a{color:var(--neon);text-decoration:none}
 @media(max-width:340px){.betpro-outsider-identity{gap:6px}.betpro-outsider-prob{align-items:flex-start;text-align:left}.betpro-outsider-metrics{gap:5px}}
 
 
+
+/* Encadré PSG : compact, isolé et responsive, entre l'en-tête Live et les matchs en direct. */
+#betpro-psg-panel{border:1px solid #37548b;border-left:3px solid #d73951;border-radius:12px;background:linear-gradient(130deg,#142640,#0e1728 65%);color:#eaf2ff;padding:12px 14px;margin:0 0 14px;font:500 12px/1.45 var(--hd);min-width:0}
+#betpro-psg-panel .bp-psg-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.04em}
+#betpro-psg-panel img{object-fit:contain;flex:none}
+#betpro-psg-panel .bp-psg-tag{margin-left:auto;color:#b5c5df;font-size:9px;white-space:nowrap;letter-spacing:.05em}
+#betpro-psg-panel .bp-psg-fixture{padding:7px 0;min-width:0}
+#betpro-psg-panel .bp-psg-teamline{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;flex-wrap:wrap}
+#betpro-psg-panel .bp-psg-team{display:inline-flex;align-items:center;gap:5px;min-width:0}
+#betpro-psg-panel .bp-psg-meta{display:flex;flex-wrap:wrap;gap:5px 12px;color:#c1d0e5;margin-top:3px;font-size:11px}
+#betpro-psg-panel .bp-psg-tv{color:#fff;font-weight:750}
+#betpro-psg-panel .bp-psg-ranks{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #33425a;border-bottom:1px solid #33425a;padding:6px 0;gap:6px 12px}
+#betpro-psg-panel .bp-psg-ranks div{display:flex;flex-wrap:wrap;gap:3px 7px;align-items:baseline}
+#betpro-psg-panel .bp-psg-ranks span{color:#aabbd4;font-size:10px}
+#betpro-psg-panel .bp-psg-ranks strong{color:#f7d99a;font-size:12px}
+#betpro-psg-panel .bp-psg-sub{font-size:10px;font-weight:800;letter-spacing:.04em;color:#9ebbef;margin-top:8px}
+#betpro-psg-panel .bp-psg-source{font-size:9px;color:#aabbd4}
+#betpro-psg-panel .bp-psg-eliminated{color:#ff9ba8;font-weight:800}
+@media(max-width:480px){#betpro-psg-panel{padding:10px}#betpro-psg-panel .bp-psg-ranks{grid-template-columns:1fr;gap:4px}#betpro-psg-panel .bp-psg-teamline{font-size:13px}}
+
 </style>
 </head>
 <body>
@@ -4254,6 +4274,15 @@ a{color:var(--neon);text-decoration:none}
       <span>Matchs en direct</span><span>Prochaines rencontres</span><span>Directions de pari</span>
     </div>
   </div>
+
+  <!-- PSG : encart indépendant des moteurs d'analyse et des filtres live. -->
+  <aside id="betpro-psg-panel" aria-label="Paris Saint-Germain : calendrier et classements">
+    <div class="bp-psg-head"><img src="https://a.espncdn.com/i/teamlogos/soccer/500/160.png" alt="" width="24" height="24"><span>PARIS SAINT-GERMAIN</span><span class="bp-psg-tag">PROCHAIN MATCH</span></div>
+    <div id="bp-psg-next" class="bp-psg-fixture" aria-live="polite">Chargement du calendrier…</div>
+    <div class="bp-psg-ranks"><div><span>Ligue 1</span><strong id="bp-psg-l1">Classement en cours…</strong></div><div><span>Ligue des champions</span><strong id="bp-psg-ucl-rank">Classement en cours…</strong></div></div>
+    <div class="bp-psg-europe"><div class="bp-psg-sub">PROCHAIN MATCH · LIGUE DES CHAMPIONS</div><div id="bp-psg-ucl" class="bp-psg-fixture" aria-live="polite">Chargement du calendrier…</div></div>
+    <div id="bp-psg-source" class="bp-psg-source">Calendrier et diffusion française</div>
+  </aside>
 
   <div class="card live-pro-panel live-pro-panel-direct">
     <div class="ct">&#128308; Matchs en direct · Scores et analyses</div>
@@ -5329,5 +5358,34 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+
+<script>
+(function(){
+'use strict';
+const cacheKey='betpro-psg-panel-v1';
+const seed={checked_at:'2026-12-03T15:30:00Z',league:{rank:1,points:29,played:12},champions:{rank:2,points:13,played:5},champions_status:'scheduled',partial:true,next:{home:'Toulouse',away:'Paris Saint-Germain',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/179.png',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-04T19:45:00Z',competition:'Ligue 1',channel:'Ligue 1+ 2',tv_source:'Ligue 1 · programmation officielle'},ucl:{home:'Aston Villa',away:'Paris Saint-Germain',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/362.png',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-08T20:00:00Z',competition:'Ligue des champions',channel:'CANAL+ FOOT',tv_source:'CANAL+ · programme officiel'}};
+let pending=false,last=0;
+const el=id=>document.getElementById(id);
+function text(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=value;return n;}
+function team(name,url){const n=text('span','bp-psg-team','');if(url&&/^https:\/\/a\.espncdn\.com\//i.test(url)){const im=document.createElement('img');im.src=url;im.alt='';im.width=22;im.height=22;im.loading='lazy';im.addEventListener('error',()=>im.remove(),{once:true});n.append(im);}n.append(document.createTextNode(String(name||'Adversaire à confirmer')));return n;}
+function fixture(id,m,empty){const root=el(id);root.replaceChildren();if(!m||!Number.isFinite(Date.parse(m.start))||Date.parse(m.start)<=Date.now()){root.append(text('span',empty==='Éliminé / disqualifié'?'bp-psg-eliminated':'',empty));return;}
+const line=text('div','bp-psg-teamline','');line.append(team(m.home,m.home_logo),text('span','','–'),team(m.away,m.away_logo));
+const dt=new Date(m.start),day=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dt),hour=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(dt);
+const meta=text('div','bp-psg-meta','');meta.append(text('span','',day+' · '+hour),text('span','bp-psg-tv','TV : '+(m.channel||'diffusion française à confirmer')));if(id==='bp-psg-next'&&m.competition)meta.append(text('span','',m.competition));if(m.tv_source)meta.title='Source TV : '+m.tv_source;root.append(line,meta);}
+function ranking(r){if(!r||r.rank==null||r.points==null)return 'Classement non confirmé';const when=Date.parse(r.checked_at||'');if(Number.isFinite(when)&&Date.now()-when>48*3600000)return 'Classement à actualiser';return Number(r.rank)+(Number(r.rank)===1?'er':'e')+' · '+r.points+' pts';}
+function render(d){if(!d)return;const fresh=Date.now()-Date.parse(d.checked_at||'')<48*3600000;
+fixture('bp-psg-next',d.next,'Prochain match non confirmé');
+el('bp-psg-l1').textContent=fresh?ranking(d.league):'Classement à actualiser';
+const eliminated=d.champions_status==='eliminated'&&fresh;
+el('bp-psg-ucl-rank').textContent=eliminated?'Éliminé / disqualifié':fresh?ranking(d.champions):'Classement à actualiser';
+fixture('bp-psg-ucl',eliminated?null:d.ucl,eliminated?'Éliminé / disqualifié':'Aucun prochain match annoncé');
+const checked=new Date(d.checked_at||0);el('bp-psg-source').textContent=(d.partial?'Dernières données vérifiées · ':'Calendrier ESPN · ')+(Number.isFinite(checked.getTime())?checked.toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'actualisation indisponible');}
+function loadSaved(){try{const d=JSON.parse(localStorage.getItem(cacheKey)||'null');if(d&&Date.now()-Date.parse(d.checked_at)<48*3600000)return d;}catch(_){}return seed;}
+async function refresh(){if(!el('s-live')?.classList.contains('on')||pending||Date.now()-last<15*60000||document.hidden)return;pending=true;last=Date.now();try{const d=await api('/api/psg/panel','GET',null,{timeoutMs:22000});if(!d?.ok)throw Error('Source indisponible');if(!d.next&&!d.ucl&&!d.league&&!d.champions){render(loadSaved());return;}render(d);try{localStorage.setItem(cacheKey,JSON.stringify(d));}catch(_){}}catch(_){render(loadSaved());}finally{pending=false;}}
+function init(){const section=el('s-live');if(!section)return;render(loadSaved());new MutationObserver(refresh).observe(section,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);refresh();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+
 </body>
 </html>
