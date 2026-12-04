@@ -3834,6 +3834,9 @@ a{color:var(--neon);text-decoration:none}
 #betpro-psg-panel .bp-psg-ranks span{color:#aabbd4;font-size:10px}
 #betpro-psg-panel .bp-psg-ranks strong{color:#f7d99a;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 #betpro-psg-panel .bp-psg-source{font-size:10px;color:#aabbd4;padding:0 2px}
+#betpro-psg-panel .bp-psg-expert{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:10px 12px;min-height:42px;border:1px solid #6889bf;border-radius:8px;background:#1a3354;color:#edf5ff;font:700 12px/1.4 var(--hd);text-align:center;white-space:normal;cursor:pointer}
+#betpro-psg-panel .bp-psg-expert:hover,#betpro-psg-panel .bp-psg-expert:focus-visible{background:#284975;border-color:#aecaff}
+#betpro-psg-panel .bp-psg-expert:focus-visible{outline:2px solid #c3d9ff;outline-offset:2px}
 #betpro-psg-panel .bp-psg-eliminated{color:#ff9ba8;font-weight:800}
 @media(min-width:850px){#betpro-psg-panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#betpro-psg-panel .bp-psg-head,#betpro-psg-panel .bp-psg-classification,#betpro-psg-panel .bp-psg-source{grid-column:1/-1}#betpro-psg-panel .bp-psg-national{grid-column:1;grid-row:2}#betpro-psg-panel .bp-psg-europe{grid-column:2;grid-row:2}}
 @media(max-width:480px){#betpro-psg-panel{padding:11px;gap:10px}#betpro-psg-panel .bp-psg-block{padding:10px}#betpro-psg-panel .bp-psg-teamline{font-size:12px}#betpro-psg-panel .bp-psg-time{font-size:19px}#betpro-psg-panel .bp-psg-ranks strong{font-size:13px}}
@@ -5381,10 +5384,25 @@ let pending=false,last=0;
 const el=id=>document.getElementById(id);
 function text(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=value;return n;}
 function team(name,url){const n=text('span','bp-psg-team','');if(url&&/^https:\/\/a\.espncdn\.com\//i.test(url)){const im=document.createElement('img');im.src=url;im.alt='';const isPSG=/^(?:Paris Saint.Germain|Paris SG|PSG)$/i.test(String(name));im.width=isPSG?42:34;im.height=isPSG?42:34;if(isPSG)im.className='bp-psg-club-logo';im.loading='lazy';im.addEventListener('error',()=>im.remove(),{once:true});n.append(im);}n.append(document.createTextNode(String(name||'Adversaire à confirmer')));return n;}
+function analyzePsgFixture(m){
+ if(!validMatch(m))return;
+ const input=el('chat-input'),btn=el('chat-btn');
+ if(!input||!btn||typeof sendChat!=='function'||typeof go!=='function'){if(typeof toast==='function')toast('Chat Expert indisponible : recharge la page.','err');return;}
+ if(btn.disabled){go('chat');el('chat-wrap')?.scrollIntoView({block:'end'});if(typeof toast==='function')toast('Une recherche Chat Expert est déjà en cours.','err');return;}
+ const competition=String(m.competition||'Football'),feed=m.feed&&m.feed!=='all'?String(m.feed):competition==='Ligue 1'?'fra.1':competition==='Ligue des champions'?'uefa.champions':competition==='Coupe de France'?'fra.coupe_de_france':'';
+ const stage=[m.round,m.matchday?'Journée '+m.matchday:'',m.leg].filter(Boolean).join(' · ');
+ const match=String(m.home)+' contre '+String(m.away);
+ const ctx={home:m.home,away:m.away,match,sport:'football',competition,start_time:m.start,origin:'Encart PSG · Matchs Live / À venir',card_research:true};
+ if(feed)ctx.sport_source=feed.startsWith('soccer/')?feed:'soccer/'+feed;
+ if(m.id&&/^\d+$/.test(String(m.id)))ctx.event_id=String(m.id);
+ go('chat');
+ input.value='Analyse approfondie de '+match+' | '+competition+(stage?' | '+stage:'')+' | Coup d’envoi : '+new Date(m.start).toLocaleString('fr-FR',{timeZone:'Europe/Paris'})+' (heure de Paris). Vérifie cette rencontre et les informations récentes : forme des deux équipes, classement, confrontations, domicile/extérieur, absences, compositions, fatigue, statistiques offensives et défensives, cotes disponibles et actualités. Compare victoire domicile, match nul et victoire extérieur à 90 minutes. Indique le résultat le plus plausible, les arguments pour et contre, et les probabilités uniquement si elles reposent sur des données suffisantes. Pour un match à élimination directe, distingue le résultat à 90 minutes de la qualification éventuelle. Cite les sources réellement consultées, leurs dates, et les limites. Ne présente aucun résultat comme certain.';
+ void sendChat(ctx);
+}
 function fixture(id,m,empty){const root=el(id);root.replaceChildren();if(!m||!Number.isFinite(Date.parse(m.start))||Date.parse(m.start)<=Date.now()){root.append(text('span',empty==='Éliminé / disqualifié'?'bp-psg-eliminated':'',empty));return;}
 const line=text('div','bp-psg-teamline','');line.append(team(m.home,m.home_logo),text('span','bp-psg-versus','VS'),team(m.away,m.away_logo));
 const dt=new Date(m.start),day=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dt),hour=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(dt);
-const meta=text('div','bp-psg-meta','');meta.append(text('span','bp-psg-day',day),text('strong','bp-psg-time',hour));const tv=text('div','bp-psg-tv','');tv.append(text('span','bp-psg-tv-label','TV :'),text('span','',m.channel||'diffusion française à confirmer'));meta.append(tv);if(id==='bp-psg-next'&&m.competition)meta.append(text('span','bp-psg-comp',m.competition));if(m.tv_source)meta.title='Source TV : '+m.tv_source;root.append(line,meta);}
+const meta=text('div','bp-psg-meta','');meta.append(text('span','bp-psg-day',day),text('strong','bp-psg-time',hour));const tv=text('div','bp-psg-tv','');tv.append(text('span','bp-psg-tv-label','TV :'),text('span','',m.channel||'diffusion française à confirmer'));meta.append(tv);if(id==='bp-psg-next'&&m.competition)meta.append(text('span','bp-psg-comp',m.competition));if(m.tv_source)meta.title='Source TV : '+m.tv_source;const action=text('button','btn bs bp-psg-expert','Analyser avec le Chat Expert');action.type='button';action.setAttribute('aria-label','Analyser '+m.home+' contre '+m.away+' avec le Chat Expert');action.addEventListener('click',()=>analyzePsgFixture(m));root.append(line,meta,action);}
 
 function currentSeason(){const d=new Date();return d.getUTCFullYear()-(d.getUTCMonth()<6?1:0);}
 function validRank(r){return r&&Number.isInteger(Number(r.rank))&&Number(r.rank)>0&&r.points!=null&&Number.isFinite(Number(r.points))&&Number(r.points)>=0;}
