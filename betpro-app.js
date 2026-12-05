@@ -4747,15 +4747,15 @@ function betproLivePageFollowPayload(rec,choice=null){
  if(!payload&&choice&&key&&rec.home&&rec.away&&Number.isFinite(Date.parse(rec.startTime))){
   if(choice==='draw'&&!/^(soccer_|football_unclassified$)/.test(key))return null;
   const selection=choice==='draw'?'draw':choice==='home'?rec.home:rec.away;
-  payload={engine:'Classique',sport:key,home:rec.home,away:rec.away,
+  payload={engine:'Classique',selectionOrigin:'Live',selectionMode:'personal',sport:key,home:rec.home,away:rec.away,
    market:'h2h',selection,line:null,odds:null,startTime:rec.startTime,
    competition:rec.competition,predictedProbability:null};
  }
  if(!payload||!['h2h','moneyline','totals','spreads','btts','double_chance'].includes(payload.market))return null;
  if(!payload.sport||!payload.home||!payload.away||!payload.selection||
   !Number.isFinite(Date.parse(payload.startTime)))return null;
- payload.id=betproFollowIdentifier(payload);
- payload.outsiderSignal=rec.kind==='benter'?betproOutsiderModel(rec.raw,rec.raw?._res||computeDirection(rec.raw)):
+ payload.id=betproFollowIdentifier(payload)+(payload.selectionMode==='personal'?'_personal':'');
+ payload.outsiderSignal=payload.selectionMode==='personal'?null:rec.kind==='benter'?betproOutsiderModel(rec.raw,rec.raw?._res||computeDirection(rec.raw)):
   rec.kind==='classic'?betproOutsiderMarket(rec.raw):
   BETPRO_OUTSIDER_LIVE_ANALYSIS.get(String(rec.raw?.fixture_id)+'|'+String(rec.raw?.sport))||null;
  betproFollowCatalog.set(payload.id,payload);
@@ -4883,9 +4883,44 @@ function betproLivePageAttachActions(containerId,items,kind){
  }
 }
 
+// Sélection explicite : le choix du joueur et la suggestion du moteur sont deux origines distinctes.
+function betproFollowSelectionLabel(c){
+ const v=String(c?.selection||'').trim(),m=String(c?.market||'').toLowerCase(),n=betproPoissonNormalizeName(v);
+ if(!v)return 'Sélection initiale non enregistrée';
+ if(['h2h','moneyline'].includes(m)){if(['draw','nul','match nul','x'].includes(n))return 'Match nul';if(['home','1'].includes(n)||n===betproPoissonNormalizeName(c.home))return 'Victoire '+c.home;if(['away','2'].includes(n)||n===betproPoissonNormalizeName(c.away))return 'Victoire '+c.away;}
+ if(m==='totals')return (/^(over|plus)/i.test(v)?'Plus de':/^(under|moins)/i.test(v)?'Moins de':v)+' '+(c.line??'')+' points / buts';
+ if(m==='spreads')return v+' · Handicap '+(c.line??'');
+ if(m==='btts')return 'Les deux équipes marquent : '+(/^(yes|oui)$/i.test(v)?'Oui':/^(no|non)$/i.test(v)?'Non':v);
+ if(m==='double_chance')return 'Double chance : '+({'1x':'Domicile ou nul','x2':'Nul ou extérieur','12':'Domicile ou extérieur'}[n]||v);
+ return v;
+}
+function betproFollowLinked(id){
+ return betproFollowKnownItems.find(x=>x.id===id||x.followFromId===id)||null;
+}
+function betproFollowPersonalCard(base,choice){
+ const card={...base,market:'h2h',selection:choice==='draw'?'draw':choice==='home'?base.home:base.away,line:null,odds:null,predictedProbability:null,probabilitySource:null,outsiderSignal:null,selectionMode:'personal',followFromId:base.followFromId||base.id,selectionOrigin:base.selectionOrigin||'Scan'};
+ card.id=betproFollowIdentifier(card)+'_personal';return card;
+}
+function betproFollowChoose(btn,base){
+ const holder=btn.parentElement;if(!holder)return;
+ const old=holder.querySelector(':scope > .betpro-explicit-follow');if(old){old.remove();return;}
+ const box=document.createElement('div');box.className='betpro-explicit-follow';box.style.cssText='display:grid;gap:7px;margin:9px 0;padding:10px;border:1px solid var(--bd2);border-radius:8px;background:var(--sf2);width:100%;';
+ const title=document.createElement('strong');title.textContent='Quelle issue souhaites-tu suivre ?';title.style.cssText='font-size:12px;color:var(--tx)';box.append(title);
+ const choiceButton=(label,action)=>{const b=document.createElement('button');b.type='button';b.className='btn bs';b.style.cssText='width:100%;white-space:normal;text-align:left;min-height:36px';b.textContent=label;b.addEventListener('click',e=>{e.stopPropagation();if(btn.disabled)return;action();});box.append(b);};
+ const save=card=>{betproFollowCatalog.set(card.id,card);btn.dataset.betproFollowId=card.id;box.remove();void betproToggleFollow(btn,card.id,true);};
+ if(base.selection&&['h2h','moneyline','totals','spreads','btts','double_chance'].includes(base.market))choiceButton('Suivre la suggestion affichée : '+betproFollowSelectionLabel(base),()=>save({...base,selectionMode:'suggestion',selectionOrigin:base.selectionOrigin||'Scan'}));
+ const sport=String(base.sport||'').toLowerCase(),out=/outright|championship_winner|season_winner/.test(sport);
+ if(base.home&&base.away&&!out){
+  choiceButton('Mon choix : victoire '+base.home,()=>save(betproFollowPersonalCard(base,'home')));
+  if(/^(soccer_|football)/.test(sport))choiceButton('Mon choix : match nul',()=>save(betproFollowPersonalCard(base,'draw')));
+  choiceButton('Mon choix : victoire '+base.away,()=>save(betproFollowPersonalCard(base,'away')));
+ }
+ const note=document.createElement('small');note.textContent='Le choix est enregistré tel quel. Une sélection personnelle n’est pas attribuée au modèle.';note.style.cssText='font-size:10px;color:var(--mu)';box.append(note);
+ choiceButton('Annuler',()=>box.remove());btn.insertAdjacentElement('afterend',box);
+}
 function betproFollowPaint(){
  document.querySelectorAll('[data-betpro-follow-id]').forEach(el=>{
-  if(el.disabled)return;const selected=betproFollowSelected.has(el.dataset.betproFollowId);
+  if(el.disabled)return;const linked=betproFollowLinked(el.dataset.betproFollowId);const selected=!!linked||betproFollowSelected.has(el.dataset.betproFollowId);
   el.classList.toggle('is-followed',selected);el.setAttribute('aria-pressed',selected?'true':'false');
   el.textContent=selected?'✓ Retirer du suivi':'Suivre le résultat';
  });
@@ -4903,12 +4938,13 @@ async function betproFollowRefresh(){
   if(document.getElementById('s-live')?.classList.contains('on'))betproLivePageRefreshFollowIndicators();
  }catch(e){console.warn('Suivi non disponible',e?.message||e);}
 }
-async function betproToggleFollow(btn,id){
+async function betproToggleFollow(btn,id,confirmed=false){
  if(!btn||btn.disabled||betproResultsResetBusy)return;
+ const linked=betproFollowLinked(id);if(linked){id=linked.id;betproFollowCatalog.set(id,linked);}
  const card=betproFollowCatalog.get(id);
  if(!card){toast('Sélection indisponible : relance un scan.','err');return;}
  const resetSequence=betproResultsResetEpoch;
- const remove=betproFollowSelected.has(id);btn.disabled=true;btn.textContent='Enregistrement…';
+ const remove=betproFollowSelected.has(id);if(!remove&&!confirmed&&!card.selectionMode){betproFollowChoose(btn,card);return;}btn.disabled=true;btn.textContent='Enregistrement…';
  try{const d=await api('/api/results/tracked','POST',{action:remove?'remove':'add',card},{timeoutMs:20000});
   if(!d?.ok)throw Error(d?.error||'Enregistrement impossible');
   if(betproResultsResetBusy||resetSequence!==betproResultsResetEpoch)return;
@@ -5369,7 +5405,7 @@ function betproResultRow(row,mode='history'){
   const hue=mode==='scan'?'var(--neon)':status==='win'?'var(--gr)':status==='loss'?'var(--re)':status==='void'?'var(--mu)':'var(--am)';
   const clean=t=>esc(String(t||''));
   const quote=row.odds!=null?' · Cote '+Number(row.odds).toLocaleString('fr-FR',{maximumFractionDigits:2}):'';
-  const selected=row.selection?' · Sélection : '+clean(row.selection):'';
+  const selected=mode==='tracked'?'':row.selection?' · Sélection : '+clean(row.selection):'';
   const date='Rencontre : '+betproParisFixtureTime(row.start);
   const proof=mode!=='scan'&&status!=='pending'&&row.score?' · Résultat confirmé : '+clean(row.score)+' ('+clean(row.resultSource||'source enregistrée')+')':'';
   return '<div class="betpro-results-row">'
@@ -5674,9 +5710,11 @@ function betproChosenResultRow(item){
  const outsider=betproFollowCatalog.get(item.id)?.outsiderSignal||item.outsiderSignal||betproOutsiderFollowSignalFor(item.id)||null;
  betproFollowCatalog.set(item.id,{...item,outsiderSignal:outsider});
  const button='<button type="button" class="betpro-follow-btn is-followed" data-betpro-follow-id="'+item.id+'" aria-pressed="true" onclick="event.stopPropagation();betproToggleFollow(this,\''+item.id+'\')">Retirer du suivi</button>';
- return '<div class="betpro-chosen-card">'+betproResultRow(row)
-  +betproOutsiderBadge(outsider)
-  +'<div style="font-size:10px;color:var(--mu);margin:0 0 7px">Scan '+esc(item.engine||'')+' · Sélectionné le '+betproResultDate(item.selectedAt)+(item.phase==='en_direct'?' · Sélection en direct':'')+'</div>'
+ const origin=item.selectionMode==='personal'?'Mon choix':item.selectionMode==='suggestion'?'Suggestion suivie':'Sélection enregistrée';
+ const choice='<div style="margin:8px 0;padding:10px 12px;border:1px solid var(--bd2);border-radius:8px;background:var(--sf2)"><div style="font-size:10px;color:var(--mu);font-weight:700;text-transform:uppercase">'+esc(origin)+'</div><strong style="display:block;font-size:14px;color:var(--tx);margin-top:3px;overflow-wrap:anywhere">'+esc(betproFollowSelectionLabel(item))+'</strong>'+(item.selectionMode==='personal'?'<small style="color:var(--mu);font-size:10px">Choix personnel, indépendant du pronostic automatique.</small>':'')+'</div>';
+ return '<div class="betpro-chosen-card">'+choice+betproResultRow(row,'tracked')
+  +betproOutsiderBadge(item.selectionMode==='personal'?null:outsider)
+  +'<div style="font-size:10px;color:var(--mu);margin:0 0 7px">'+esc(item.selectionOrigin==='Poisson'?'Méthode Poisson':item.selectionOrigin==='Live'?'Matchs en direct / à venir':item.selectionOrigin==='PSG'?'Encart PSG':'Scan '+(item.engine||''))+' · Sélectionné le '+betproResultDate(item.selectedAt)+(item.phase==='en_direct'?' · Sélection en direct':'')+'</div>'
   +(item.status==='pending'&&item.automaticVerification===false?'<div class="betpro-follow-unavailable">Source automatique non disponible pour cette compétition. Aucun résultat ne sera inventé.</div>':'')
   +'<div style="display:flex;justify-content:flex-end;margin:0 0 12px">'+button+'</div></div>';
 }
@@ -5767,7 +5805,7 @@ async function loadResults(options={}){
  if(!Array.isArray(items)){
   target.innerHTML='<div class="card"><div style="color:var(--re)">Suivi momentanément indisponible. Utilise « Actualiser ».</div></div>';return;
  }
- betproFollowSelected=new Set(items.map(x=>x.id));
+ betproFollowKnownItems=items;betproFollowSelected=new Set(items.map(x=>x.id));
  betproRenderChosenResults(items,stats);
  betproFollowPaint();
  // Lorsque le lecteur consulte des scores deja termines, relancer une seule
@@ -7393,13 +7431,14 @@ function betproPoissonFollowCard(f,choice){
  if(!sport||!Number.isFinite(at))return null;
  if(picked==='draw'&&f.sport!=='football')return null;
  const selection=picked==='draw'?'draw':picked==='home'?f.home:f.away;
- const c={engine:'Classique',selectionOrigin:'Poisson',sport,home:f.home,away:f.away,market:'h2h',
+ const c={engine:'Classique',selectionOrigin:'Poisson',...(choice||f.followChoice?{selectionMode:'personal'}:{}),sport,home:f.home,away:f.away,market:'h2h',
   selection,line:null,odds:null,startTime:new Date(at).toISOString(),competition:f.competition,
   predictedProbability:prediction?.ok?Number(prediction.outcomes?.[picked==='home'?'home_win':picked==='away'?'away_win':'draw'])/100:null,probabilitySource:prediction?.ok?'Modèle sportif (non calibré)':null};
  const odd=Number(source?.market_odds||source?.median_market_odds);
  if(source?.choice===picked&&odd>1&&Number.isFinite(odd))c.odds=odd;
- c.id=betproFollowIdentifier(c);
- c.outsiderSignal=betproOutsiderMarket(f);
+ if(c.selectionMode==='personal'){c.odds=null;c.predictedProbability=null;c.probabilitySource=null;}
+ c.id=betproFollowIdentifier(c)+(c.selectionMode==='personal'?'_personal':'');
+ c.outsiderSignal=c.selectionMode==='personal'?null:betproOutsiderMarket(f);
  betproFollowCatalog.set(c.id,c);
  return c;
 }
@@ -7453,7 +7492,7 @@ function betproPoissonChooseFollow(index,choice,button){
  if(!data){toast('Ce type de suivi n’est pas encore pris en charge.','err');return;}
  betproPoissonRenderFixtures();
  const el=document.querySelector('#betpro-poisson-fixtures [data-betpro-follow-id="'+data.id+'"]');
- if(el)betproToggleFollow(el,data.id);
+ if(el)betproToggleFollow(el,data.id,true);
 }
 
 function betproPoissonFilterFixtures(){betproPoissonRenderFixtures();}
