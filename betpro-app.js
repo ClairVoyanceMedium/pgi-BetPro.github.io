@@ -3093,10 +3093,12 @@ function exportHistoryJSON() {
   toast('Export JSON OK','ok');
 }
 
+function betproCopyParticipants(home,away){return [home,away].map(v=>String(v||'').trim()).filter(Boolean).join(' ');}
+function betproCopyFixtureText(match){return String(match||'').replace(/\s+vs\.?\s+/gi,' ').trim();}
 function copyTeamNames(btn) {
   var home = btn.dataset.home || '';
   var away = btn.dataset.away || '';
-  var text = (home + ' ' + away).trim();
+  var text = betproCopyParticipants(home,away);
   if(navigator.clipboard) {
     navigator.clipboard.writeText(text).then(function(){
       var orig = btn.innerHTML;
@@ -3105,8 +3107,8 @@ function copyTeamNames(btn) {
     });
   }
 }
-function copyMatchText(match,sel,odds,btn){ const t=`${match} — ${sel} @ ${odds}`; navigator.clipboard?.writeText(t).then(()=>{btn.textContent='✓ Copié';btn.classList.add('copied');setTimeout(()=>{btn.innerHTML=BETPRO_COPY_ICON_HTML+' Copier';btn.classList.remove('copied');},1500);}).catch(()=>{}); }
-function copyCard(btn,match){ navigator.clipboard?.writeText(match).then(()=>{btn.textContent='✓ Copié';btn.classList.add('copied');setTimeout(()=>{btn.innerHTML=BETPRO_COPY_ICON_HTML+' Copier';btn.classList.remove('copied');},1500);}); }
+function copyMatchText(match,sel,odds,btn){ const t=`${betproCopyFixtureText(match)} — ${sel} @ ${odds}`; navigator.clipboard?.writeText(t).then(()=>{btn.textContent='✓ Copié';btn.classList.add('copied');setTimeout(()=>{btn.innerHTML=BETPRO_COPY_ICON_HTML+' Copier';btn.classList.remove('copied');},1500);}).catch(()=>{}); }
+function copyCard(btn,match){ navigator.clipboard?.writeText(betproCopyFixtureText(match)).then(()=>{btn.textContent='✓ Copié';btn.classList.add('copied');setTimeout(()=>{btn.innerHTML=BETPRO_COPY_ICON_HTML+' Copier';btn.classList.remove('copied');},1500);}); }
 
 function getSportLabel(sport){
   if(sport.includes('soccer')) return '⚽ Foot';
@@ -4775,7 +4777,7 @@ function betproLivePageRefreshFollowIndicators(){
 async function betproLivePageCopy(key,button){
  const rec=betproLivePageCards.get(key);
  if(!rec)return;
- const text=rec.home+' vs '+rec.away;
+ const text=betproCopyParticipants(rec.home,rec.away);
  let ok=false;
  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);ok=true;}}catch(_){}
  if(!ok){
@@ -7458,7 +7460,7 @@ function betproPoissonFollowCard(f,choice){
 }
 async function betproPoissonCopyFixture(index,button){
  const f=betproPoissonPicker.fixtures[index];if(!f)return;
- const value=f.home+' vs '+f.away;
+ const value=betproCopyParticipants(f.home,f.away);
  let copied=false;
  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);copied=true;}}catch(_){}
  if(!copied){
@@ -8019,7 +8021,7 @@ async function betproPoissonCopyMatch(button){
  const names=Array.from(match?.querySelectorAll('.betpro-poisson-team-name')||[])
   .map(el=>el.textContent.trim()).filter(Boolean);
  if(names.length!==2){toast('Impossible de retrouver les deux équipes.','err');return;}
- const text=names.join(' vs ');
+ const text=betproCopyParticipants(names[0],names[1]);
  let copied=false;
  try{
   if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}
