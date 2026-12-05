@@ -3851,7 +3851,7 @@ a{color:var(--neon);text-decoration:none}
 #app .bp-follow-panel{display:grid!important;grid-template-columns:minmax(0,1fr);grid-column:1/-1;flex:1 0 100%;gap:9px!important;align-items:stretch;width:100%;min-width:0;box-sizing:border-box;margin:12px 0!important;padding:14px!important;border:1px solid #455b75!important;border-radius:13px!important;background:linear-gradient(155deg,#1a2a3d,#111c2c)!important;box-shadow:0 6px 20px #0002}
 #app .bp-follow-panel>.bp-follow-title,#app .bp-follow-panel>span:first-child{display:block;color:#e8edf7!important;font:800 13px/1.45 var(--hd)!important;margin:0 0 3px!important;letter-spacing:.015em}
 #app .bp-follow-panel .bp-follow-list{display:grid!important;grid-template-columns:minmax(0,1fr);gap:9px!important;width:100%}
-#app .bp-follow-panel .bp-follow-option{--follow-accent:#a8bedb;--follow-rgb:168,190,219;appearance:none;display:grid!important;grid-template-columns:42px minmax(0,1fr) 12px;align-items:center;gap:11px;width:100%;min-width:0!important;min-height:62px!important;box-sizing:border-box;margin:0!important;padding:10px 12px!important;background:linear-gradient(115deg,rgba(var(--follow-rgb),.14),rgba(var(--follow-rgb),.035) 65%)!important;border:1px solid rgba(var(--follow-rgb),.55)!important;border-left:3px solid var(--follow-accent)!important;border-radius:10px!important;color:var(--follow-accent)!important;font:600 12px/1.35 var(--hd)!important;text-align:left!important;white-space:normal!important;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+#app .bp-follow-panel .bp-follow-option{--follow-accent:#a8bedb;--follow-rgb:168,190,219;appearance:none;display:grid!important;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:11px;width:100%;min-width:0!important;min-height:62px!important;box-sizing:border-box;margin:0!important;padding:10px 12px!important;background:linear-gradient(115deg,rgba(var(--follow-rgb),.14),rgba(var(--follow-rgb),.035) 65%)!important;border:1px solid rgba(var(--follow-rgb),.55)!important;border-left:3px solid var(--follow-accent)!important;border-radius:10px!important;color:var(--follow-accent)!important;font:600 12px/1.35 var(--hd)!important;text-align:left!important;white-space:normal!important;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
 #app .bp-follow-panel .bp-follow-home{--follow-accent:#8ed8ac;--follow-rgb:142,216,172}
 #app .bp-follow-panel .bp-follow-draw{--follow-accent:#b9c9de;--follow-rgb:185,201,222}
 #app .bp-follow-panel .bp-follow-away{--follow-accent:#a9c5ff;--follow-rgb:169,197,255}
@@ -3860,17 +3860,17 @@ a{color:var(--neon);text-decoration:none}
 #app .bp-follow-panel .bp-follow-copy{display:grid;min-width:0;gap:4px}
 #app .bp-follow-panel .bp-follow-kicker{display:block;font:750 9px/1.35 var(--hd);text-transform:uppercase;letter-spacing:.045em;color:var(--follow-accent)}
 #app .bp-follow-panel .bp-follow-name{display:block;font:800 14px/1.35 var(--hd);color:#f2f6fc;overflow-wrap:anywhere}
-#app .bp-follow-panel .bp-follow-arrow{font-size:23px;font-weight:400;text-align:center;color:var(--follow-accent)}
+#app .bp-follow-panel .bp-follow-arrow{display:none!important}
 #app .bp-follow-panel .bp-follow-option:hover{background:rgba(var(--follow-rgb),.2)!important;border-color:var(--follow-accent)!important}
 #app .bp-follow-panel .bp-follow-option:focus-visible{outline:2px solid var(--follow-accent);outline-offset:3px}
 #app .bp-follow-panel .bp-follow-option:active{transform:translateY(1px)}
-#app .bp-follow-panel .bp-follow-cancel{--follow-accent:#a6b5c8;--follow-rgb:166,181,200;min-height:42px!important;grid-template-columns:26px minmax(0,1fr) 12px;padding:7px 10px!important;border-left-width:1px!important;background:transparent!important}
+#app .bp-follow-panel .bp-follow-cancel{--follow-accent:#a6b5c8;--follow-rgb:166,181,200;min-height:42px!important;grid-template-columns:26px minmax(0,1fr);padding:7px 10px!important;border-left-width:1px!important;background:transparent!important}
 #app .bp-follow-panel .bp-follow-cancel .bp-follow-icon{width:24px;height:24px;border:0;background:transparent}
 #app .bp-follow-panel .bp-follow-cancel .bp-follow-icon svg{width:15px;height:15px}
 #app .bp-follow-panel .bp-follow-cancel .bp-follow-name{font-size:11px;font-weight:650;color:#c1cedf}
 #app .bp-follow-panel .bp-follow-cancel .bp-follow-kicker{display:none}
 #app .bp-follow-panel small{display:block!important;font:500 10px/1.6 var(--hd)!important;color:#adbed3!important;margin:2px 0!important;overflow-wrap:anywhere}
-@media(max-width:480px){#app .bp-follow-panel{padding:10px!important;gap:8px!important}#app .bp-follow-panel .bp-follow-option{grid-template-columns:34px minmax(0,1fr) 10px;gap:9px;padding:10px!important}#app .bp-follow-panel .bp-follow-icon{width:34px;height:34px}#app .bp-follow-panel .bp-follow-name{font-size:13px}#app .bp-follow-panel .bp-follow-cancel{grid-template-columns:24px minmax(0,1fr) 10px}}
+@media(max-width:480px){#app .bp-follow-panel{padding:10px!important;gap:8px!important}#app .bp-follow-panel .bp-follow-option{grid-template-columns:34px minmax(0,1fr);gap:9px;padding:10px!important}#app .bp-follow-panel .bp-follow-icon{width:34px;height:34px}#app .bp-follow-panel .bp-follow-name{font-size:13px}#app .bp-follow-panel .bp-follow-cancel{grid-template-columns:24px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#app .bp-follow-panel .bp-follow-option{transition:none}}
 </style>
 </head>
