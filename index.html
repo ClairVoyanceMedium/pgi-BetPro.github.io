@@ -1780,15 +1780,18 @@ a{color:var(--neon);text-decoration:none}
  .betpro-sidebar-brand .logo{font-size:26px}
  .betpro-sidebar-app-icon{width:40px;height:40px;flex-basis:40px}
 }
-/* Titre du tableau de bord, centré avec un or métallisé sobre. */
-#s-dash>.betpro-dashboard-intro{position:relative;text-align:center;padding:18px 10px 22px;margin:0 auto 25px;max-width:880px}
-#s-dash .betpro-dashboard-heading{font-family:var(--logo-f);font-size:clamp(25px,3vw,36px);font-weight:900;letter-spacing:.105em;line-height:1.27;text-transform:uppercase;display:block;margin:0 auto 8px;background:linear-gradient(110deg,#9c6e2b 2%,#e7bf66 24%,#fff1bf 47%,#c48c39 73%,#f6d88a 93%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#e7bf66;filter:drop-shadow(0 2px 7px rgba(212,164,66,.22))}
-#s-dash .betpro-dashboard-subtitle{font-size:12px;color:#aeb9c9;line-height:1.6;letter-spacing:.015em}
-#s-dash>.betpro-dashboard-intro:after{content:"";display:block;height:2px;width:min(225px,65%);margin:17px auto 0;border-radius:100px;background:linear-gradient(90deg,transparent,#b98539 20%,#ffe3a0 50%,#b98539 80%,transparent);box-shadow:0 0 10px rgba(223,173,78,.22)}
+/* Tableau de bord : signature éditoriale premium, assortie au lettrage BetPro v4. */
+#s-dash>.betpro-dashboard-intro{position:relative;text-align:center;padding:17px 6px 15px;margin:0 auto 20px;max-width:880px}
+#s-dash .betpro-dashboard-heading{font-family:var(--hd);font-size:clamp(29px,3.8vw,40px);font-weight:750;letter-spacing:-.045em;line-height:1.16;text-transform:none;font-style:normal;display:block;margin:0 auto 7px;color:#edf3fc;background:none;-webkit-text-fill-color:currentColor;filter:none;text-shadow:0 2px 14px rgba(170,192,229,.09);white-space:nowrap}
+#s-dash .betpro-dashboard-heading .bp-dash-accent{color:#d2c5ff;background:linear-gradient(112deg,#e1d8ff 5%,#b49af6 47%,#8cceff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#s-dash .betpro-dashboard-subtitle{font-family:var(--hd);font-size:12px;font-weight:400;color:#aebbd0;line-height:1.6;letter-spacing:.01em}
+#s-dash>.betpro-dashboard-intro:after{content:"";display:block;height:1.5px;width:min(126px,43%);margin:14px auto 0;border-radius:100px;background:linear-gradient(90deg,transparent,#a580f2 25%,#c9b2ff 51%,#52c9f5 78%,transparent);box-shadow:0 0 8px rgba(157,111,245,.24)}
 @media(max-width:768px){
- #s-dash>.betpro-dashboard-intro{padding:14px 7px 17px;margin-bottom:19px}
- #s-dash .betpro-dashboard-heading{font-size:clamp(23px,6.3vw,31px);letter-spacing:.065em}
+ #s-dash>.betpro-dashboard-intro{padding:14px 5px 13px;margin-bottom:17px}
+ #s-dash .betpro-dashboard-heading{font-size:clamp(25px,7vw,34px);letter-spacing:-.048em}
 }
+@media(max-width:355px){#s-dash .betpro-dashboard-heading{font-size:24px}}
+@supports not ((background-clip:text) or (-webkit-background-clip:text)){#s-dash .betpro-dashboard-heading .bp-dash-accent{background:none;-webkit-text-fill-color:currentColor}}
 @media(prefers-reduced-motion:reduce){.betpro-mobile-wordmark{animation:none}}
 
 
@@ -3985,7 +3988,7 @@ a{color:var(--neon);text-decoration:none}
 <!-- ═══════════════ DASHBOARD ═══════════════ -->
 <section class="sec on" id="s-dash">
   <div class="ph betpro-dashboard-intro">
-    <h1 class="pt betpro-dashboard-heading">Tableau de bord</h1>
+    <h1 class="pt betpro-dashboard-heading">Tableau de <span class="bp-dash-accent">bord</span></h1>
     <div class="ps betpro-dashboard-subtitle">Scan live multisport et analyse sportive</div>
   </div>
   <div class="scan-hero">
