@@ -3873,18 +3873,15 @@ a{color:var(--neon);text-decoration:none}
 @media(max-width:480px){#app .bp-follow-panel{padding:10px!important;gap:8px!important}#app .bp-follow-panel .bp-follow-option{grid-template-columns:34px minmax(0,1fr);gap:9px;padding:10px!important}#app .bp-follow-panel .bp-follow-icon{width:34px;height:34px}#app .bp-follow-panel .bp-follow-name{font-size:13px}#app .bp-follow-panel .bp-follow-cancel{grid-template-columns:24px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#app .bp-follow-panel .bp-follow-option{transition:none}}
 
-/* PGI BetPro : signature typographique sportive, argent et bleu.
-   Icône native, navigation et disposition de l’en-tête conservées. */
-#app .betpro-brand-home .bp-wordmark{display:inline-flex;position:relative;align-items:baseline;flex:0 1 auto;min-width:0;max-width:100%;padding:0 3px 4px 1px;box-sizing:border-box;font-family:"Inter",Arial,sans-serif;font-style:italic;font-weight:800;line-height:1.04;letter-spacing:-.055em;white-space:nowrap;text-transform:none;color:#edf5fc;-webkit-text-fill-color:currentColor;background:none;filter:none;animation:none;text-shadow:none}
-#app .betpro-sidebar-brand .bp-wordmark{font-size:clamp(23px,2.4vw,27px)}
-#app .betpro-mobile-brand .bp-wordmark{font-size:clamp(19px,4.7vw,28px)}
-#app .bp-wordmark .bp-wordmark-silver{color:#eaf1f8;background:linear-gradient(180deg,#ffffff 12%,#f1f5fa 48%,#a7b9cd 57%,#dce7f3 94%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 1px #0005)}
-#app .bp-wordmark .bp-wordmark-blue{color:#40dfff;background:linear-gradient(180deg,#b2f6ff 4%,#42e4ff 35%,#119cde 64%,#6fe8ff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 3px #14c9ff35)}
-#app .bp-wordmark .bp-wordmark-dot{font-size:.64em;align-self:center;line-height:1;font-style:normal;letter-spacing:0;margin:0 .25em .08em .31em;color:#49dcff;-webkit-text-fill-color:#49dcff;text-shadow:0 0 5px #18b9ff65}
-#app .bp-wordmark::after{content:"";position:absolute;height:1.5px;left:36%;right:2px;bottom:0;background:linear-gradient(90deg,transparent 0%,#76e6ff 30%,#38bafa 67%,transparent 100%);transform:skewX(-35deg);border-radius:100px;pointer-events:none}
-@media(max-width:425px){#app .betpro-mobile-brand .bp-wordmark{font-size:clamp(19px,5.3vw,23px)}}
-@media(max-width:355px){#app .betpro-mobile-brand .bp-wordmark{font-size:clamp(16px,5vw,19px)}}
-@supports not ((background-clip:text) or (-webkit-background-clip:text)){#app .bp-wordmark :is(.bp-wordmark-silver,.bp-wordmark-blue){background:none;-webkit-text-fill-color:currentColor}}
+/* Signature vectorielle premium v4 : uniquement le lettrage, icône originale conservée. */
+#app .betpro-brand-home .bp-wordmark{display:flex;align-items:center;min-width:0;max-width:100%;flex:1 1 auto;padding:0;line-height:1;background:none;filter:none;animation:none;text-shadow:none}
+#app .bp-wordmark-v4{display:block;width:100%;height:auto;max-height:53px;object-fit:contain;object-position:left center;filter:drop-shadow(0 1px 5px rgba(143,85,244,.23))}
+#app .betpro-sidebar-brand{width:100%}
+#app .betpro-sidebar-brand .bp-wordmark{width:210px}
+#app .betpro-mobile-brand{width:100%;gap:7px}
+#app .betpro-mobile-brand .bp-wordmark{width:clamp(170px,52vw,280px)}
+@media(max-width:425px){#app .betpro-mobile-brand .bp-wordmark{width:clamp(155px,52vw,222px)}}
+@media(max-width:355px){#app .betpro-mobile-brand .bp-wordmark{width:clamp(125px,48vw,170px)}}
 </style>
 </head>
 <body>
@@ -3895,7 +3892,7 @@ a{color:var(--neon);text-decoration:none}
   <div class="betpro-mobile-left">
     <button class="betpro-mobile-brand betpro-brand-home" type="button" onclick="go('dash');window.scrollTo({top:0,behavior:'instant'})" aria-label="BetPro : revenir à la page d'accueil" title="Retour à l'accueil">
       <img src="./betpro-icon-192.png" alt="" class="betpro-mobile-app-icon" width="38" height="38" decoding="async">
-      <span class="betpro-mobile-wordmark bp-wordmark" aria-label="PGI BetPro"><span class="bp-wordmark-silver">PGI</span><span class="bp-wordmark-dot" aria-hidden="true">•</span><span class="bp-wordmark-silver">Bet</span><span class="bp-wordmark-blue">Pro</span></span>
+      <span class="betpro-mobile-wordmark bp-wordmark" aria-label="PGI BetPro"><img class="bp-wordmark-v4" src="./betpro-wordmark-premium-v4.svg" alt="" width="720" height="137" decoding="async"></span>
     </button>
     <div class="betpro-mobile-status" aria-label="État du serveur, latence, crédits de cotes et heure de Paris">
       <div id="m-cf-badge" title="État de connexion au serveur Cloudflare" style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:4px;border:1px solid rgba(44,64,96,.6);background:rgba(6,8,16,.6)">
@@ -3927,7 +3924,7 @@ a{color:var(--neon);text-decoration:none}
   <div class="sbh">
     <button class="betpro-sidebar-brand betpro-brand-home" type="button" onclick="go('dash');window.scrollTo({top:0,behavior:'instant'})" aria-label="BetPro : revenir à la page d'accueil" title="Retour à l'accueil">
       <img src="./betpro-icon-192.png" alt="" class="betpro-sidebar-app-icon" width="44" height="44" decoding="async">
-      <span class="logo bp-wordmark" aria-label="PGI BetPro"><span class="bp-wordmark-silver">PGI</span><span class="bp-wordmark-dot" aria-hidden="true">•</span><span class="bp-wordmark-silver">Bet</span><span class="bp-wordmark-blue">Pro</span></span>
+      <span class="logo bp-wordmark" aria-label="PGI BetPro"><img class="bp-wordmark-v4" src="./betpro-wordmark-premium-v4.svg" alt="" width="720" height="137" decoding="async"></span>
     </button>
     <div class="lsub">Plateforme d'analyse probabiliste</div>
     <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px">
