@@ -10935,7 +10935,7 @@ ${blocks}`}]
       const previousFrame=tickerScrollState.lastFrame||frameTime;
       const elapsedMs=Math.min(64,Math.max(0,frameTime-previousFrame));
       tickerScrollState.lastFrame=frameTime;
-      if(tickerHomeVisible()&&!tickerPaused&&!tickerScrollState.userScrolling&&tickerBox&&!tickerBox._betproFormOpen&&!tickerBox._betproFollowOpen&&tickerScrollHeight>tickerViewHeight){
+      if(tickerHomeVisible()&&!tickerPaused&&tickerBox&&(!tickerScrollState.userScrolling||tickerBox._betproFollowOpen)&&!tickerBox._betproFormOpen&&tickerScrollHeight>tickerViewHeight){
         tickerScrollState.position+=TICKER_SPEED_PX_PER_SECOND*(elapsedMs/1000);
         if(tickerScrollState.position>=tickerScrollHeight)tickerScrollState.position%=tickerScrollHeight;
         tickerBox.scrollTop=tickerScrollState.position;
@@ -11002,7 +11002,7 @@ ${blocks}`}]
         }, 2000);
       });
       tickerBox.addEventListener('scroll', () => {
-        if(tickerScrollState.userScrolling) tickerScrollState.position = tickerBox.scrollTop;
+        if(tickerScrollState.userScrolling&&!tickerBox._betproFollowOpen) tickerScrollState.position = tickerBox.scrollTop;
       }, {passive:true});
     }
 
