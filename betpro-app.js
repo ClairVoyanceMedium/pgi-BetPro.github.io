@@ -4934,6 +4934,7 @@ function betproFollowChoose(btn,base){
  choiceButton('cancel','Fermer les choix',()=>box.remove());btn.insertAdjacentElement('afterend',box);
 }
 function betproFollowPaint(){
+ betproTickerFollowSyncButtons();
  document.querySelectorAll('[data-betpro-follow-id]').forEach(el=>{
   if(el.disabled)return;const linked=betproFollowLinked(el.dataset.betproFollowId);const selected=!!linked||betproFollowSelected.has(el.dataset.betproFollowId);
   el.classList.toggle('is-followed',selected);el.setAttribute('aria-pressed',selected?'true':'false');
@@ -9909,7 +9910,7 @@ function tickerQueueCommit(){
   tickerRenderTimer=null;
   if(!tickerRenderPending)return;
   const box=document.getElementById('news-ticker-scroll-box');
-  if(tickerScrollState.userScrolling||box?._betproFormOpen){tickerRenderStarted=Date.now();tickerQueueCommit();return;}
+  if(tickerScrollState.userScrolling||box?._betproFormOpen||box?._betproFollowOpen){tickerRenderStarted=Date.now();tickerQueueCommit();return;}
   const args=tickerRenderPending;tickerRenderPending=null;tickerRenderStarted=0;
   betproTickerRenderNow(...args);
  },Math.max(100,Math.min(900,2500-elapsed)));
@@ -10592,8 +10593,73 @@ function tickerArticleRelatedMatch(article,allItems){
  // Si plusieurs rencontres restent possibles, on s'abstient d'en recommander une.
  return selected.length===1?selected[0].item:null;
 }
-function tickerArticleRecommendationHtml(article,fixtures){
- const match=tickerArticleRelatedMatch(article,fixtures);
+// Suivi depuis le flux : même registre et même sélecteur que les autres cartes.
+function betproTickerFollowBase(match){
+ if(!match?.is_match||match._turfRaceId||match.is_status)return null;
+ const home=String(match.home_name||'').trim(),away=String(match.away_name||'').trim(),at=Date.parse(match.event_start_at||'');
+ const competition=String(match.competition||match.sport_title||match.sport_label||match.league||'');
+ const raw=String(match.sport_key||match.sport_source||match.sport||'');
+ const sport=betproPoissonFollowSportKey({sport:betproPoissonFixtureSport(raw),sport_source:raw,competition});
+ if(!home||!away||!sport||!Number.isFinite(at)||at<=Date.now()+120000)return null;
+ const c=match.market_consensus;
+ const verified=betproTickerVerifiedFavorite(match)&&(c.choice!=='draw'||/^(soccer_|football)/.test(sport));
+ const selection=verified?(c.choice==='draw'?'draw':c.choice==='home'?home:away):'';
+ const price=verified?Number(c.median_market_odds):0;
+ const base={engine:'Classique',selectionOrigin:'Live',sport,home,away,market:'h2h',selection,line:null,
+  odds:Number.isFinite(price)&&price>1?price:null,startTime:new Date(at).toISOString(),competition,
+  predictedProbability:verified?Number(c.probability):null,probabilitySource:verified?'Classique (marché)':null};
+ base.id=betproFollowIdentifier(base);return base;
+}
+function betproTickerFollowKnown(base){
+ const norm=betproPoissonNormalizeName,at=Date.parse(base.startTime);
+ return betproFollowKnownItems.find(x=>betproPoissonFixtureSport(x.sport)===betproPoissonFixtureSport(base.sport)&&
+  norm(x.home)===norm(base.home)&&norm(x.away)===norm(base.away)&&
+  Math.abs(Date.parse(x.startTime||'')-at)<75*60000)||null;
+}
+function betproTickerFollowDecode(btn){
+ try{return JSON.parse(decodeURIComponent(btn.dataset.tickerFollowBase||''));}catch(_){return null;}
+}
+function betproTickerFollowSyncButtons(){
+ document.querySelectorAll('[data-ticker-follow-base]').forEach(btn=>{
+  if(btn.disabled)return;
+  const base=betproTickerFollowDecode(btn);if(!base)return;
+  const known=betproTickerFollowKnown(base),card=known||base;
+  betproFollowCatalog.set(card.id,card);
+  btn.dataset.betproFollowId=card.id;
+ });
+}
+function betproTickerFollowClick(btn){
+ const base=betproTickerFollowDecode(btn);if(!base||btn.disabled)return;
+ const known=betproTickerFollowKnown(base),card=known||base;
+ if(known&&['win','loss','void'].includes(String(known.status||''))){toast('Résultat déjà vérifié : consultez Résultats à suivre.','ok');return;}
+ if(!known&&Date.parse(base.startTime)<=Date.now()+120000){toast('Rencontre déjà commencée : actualisez le flux.','err');return;}
+ betproFollowCatalog.set(card.id,card);btn.dataset.betproFollowId=card.id;
+ const box=btn.closest('#news-ticker-scroll-box'),holder=btn.parentElement;
+ void betproToggleFollow(btn,card.id);
+ const panel=holder?.querySelector(':scope > .betpro-explicit-follow');
+ if(box&&panel&&typeof MutationObserver!=='undefined'){
+  box._betproFollowOpen=true;
+  const watcher=new MutationObserver(()=>{
+   if(panel.isConnected)return;
+   watcher.disconnect();
+   box._betproFollowOpen=!!box.querySelector('.betpro-ticker-actions .betpro-explicit-follow');
+   tickerScrollState.position=box.scrollTop;tickerScrollState.lastFrame=0;
+  });
+  watcher.observe(holder,{childList:true});
+ }
+}
+function betproTickerMatchActions(match,displayTitle){
+ const expert=betproExpertCardData(match,'Accueil · rencontres',{match:displayTitle});
+ const base=betproTickerFollowBase(match);
+ if(!base)return betproExpertCardButton(expert);
+ const payload=encodeURIComponent(JSON.stringify(expert)),follow=encodeURIComponent(JSON.stringify(base));
+ const known=betproTickerFollowKnown(base),id=known?.id||base.id;
+ return betproSharedEvidenceSlot(expert)+'<div class="betpro-ticker-actions" style="display:flex;flex-wrap:wrap;gap:7px;align-items:stretch;margin-top:9px">'+
+  '<button type="button" class="btn bs betpro-card-expert" style="display:block;flex:1 1 0;min-width:0;margin:0;white-space:normal;line-height:1.4" data-expert-card="'+esc(payload)+'" onclick="event.stopPropagation();betproExpertOpenCard(this)">Analyser avec le Chat Expert</button>'+
+  '<button type="button" class="betpro-follow-btn'+(known?' is-followed':'')+'" style="flex:1 1 0;min-width:0;margin:0;white-space:normal;line-height:1.4;padding:8px 6px" data-ticker-follow-base="'+esc(follow)+'" data-betpro-follow-id="'+esc(id)+'" aria-pressed="'+(known?'true':'false')+'" onclick="event.stopPropagation();betproTickerFollowClick(this)">'+(known?'✓ Retirer du suivi':'Suivre le résultat')+'</button></div>';
+}
+function tickerArticleRecommendationHtml(article,fixtures,relatedMatch){
+ const match=relatedMatch===undefined?tickerArticleRelatedMatch(article,fixtures):relatedMatch;
  if(!match)return '';
  const kickoff=Date.parse(match.event_start_at),now=Date.now();
  const consensus=match.market_consensus;
@@ -10766,7 +10832,8 @@ ${blocks}`}]
       const rawDescription=normalizeTickerFrenchText((art.is_match||art._turfRaceId)?(art.description||''):(art._translatedDescription||''), art.sport);
       const displayDescription=rawDescription.split(/\s*·\s*|\n+/).filter(x=>!tickerTechnicalNotice(x)).join(' · ');
       const marketLine = tickerMatchMarketHtml(art)+tickerHistoricalHtml(art);
-      const newsInsight = !art.is_match?tickerArticleRecommendationHtml(art,insightFixtures):betproOutsiderBadge(betproOutsiderMarket(art));
+      const associatedMatch=!art.is_match?tickerArticleRelatedMatch(art,insightFixtures):null;
+       const newsInsight = !art.is_match?tickerArticleRecommendationHtml(art,insightFixtures,associatedMatch):betproOutsiderBadge(betproOutsiderMarket(art));
 
       let dateStr = '';
       if (art.published) {
@@ -10797,7 +10864,7 @@ ${blocks}`}]
           ${art.is_match&&!art._turfRaceId?betproTvSlot(art):''}
           ${marketLine}
           ${newsInsight}
-          ${art.is_match?betproExpertCardButton(betproExpertCardData(art,'Accueil · rencontres',{match:displayTitle})):''}
+          ${art.is_match?betproTickerMatchActions(art,displayTitle):associatedMatch?betproTickerMatchActions(associatedMatch,[associatedMatch.home_name,associatedMatch.away_name].join(' contre ')):''}
           ${frenchArticle?`<div class="ticker-read-links"><a class="ticker-read-primary" href="${esc(frenchArticle)}" target="_blank" rel="noopener noreferrer">${nativeFrench?'Lire l’article en français':'Lire la traduction française'}</a>${nativeFrench?'':`<a class="ticker-read-original" href="${esc(originalArticle)}" target="_blank" rel="noopener noreferrer" title="Voir l’article original">Article original</a>`}</div>`:''}
           ${art._turfRaceId?`<div class="ticker-meta" style="color:#a8efc0">Voir la course PMU dans BetPro</div>`:''}
         </div>
@@ -10838,7 +10905,11 @@ ${blocks}`}]
       const f=betproSharedEvidenceDecode(slot);
       if(value&&f&&betproEvidenceIsVerified(betproPoissonEvidenceRead(f)))slot.innerHTML=value;
     }
-    if(tickerBox)tickerBox._betproFormOpen=false;
+    if(tickerBox){tickerBox._betproFormOpen=false;tickerBox._betproFollowOpen=false;}
+    betproFollowPaint();
+    if(inner.querySelector('[data-ticker-follow-base]')&&Date.now()-betproLivePageFollowSyncAt>120000){
+      betproLivePageFollowSyncAt=Date.now();void betproFollowRefresh();
+    }
     tickerRenderedMarkup=html;
     if(tickerList)tickerList.classList.remove('auto-scroll');
     tickerScrollState.position=tickerRestorePosition(tickerBox,inner,previous);
@@ -10864,7 +10935,7 @@ ${blocks}`}]
       const previousFrame=tickerScrollState.lastFrame||frameTime;
       const elapsedMs=Math.min(64,Math.max(0,frameTime-previousFrame));
       tickerScrollState.lastFrame=frameTime;
-      if(tickerHomeVisible()&&!tickerPaused&&!tickerScrollState.userScrolling&&tickerBox&&!tickerBox._betproFormOpen&&tickerScrollHeight>tickerViewHeight){
+      if(tickerHomeVisible()&&!tickerPaused&&!tickerScrollState.userScrolling&&tickerBox&&!tickerBox._betproFormOpen&&!tickerBox._betproFollowOpen&&tickerScrollHeight>tickerViewHeight){
         tickerScrollState.position+=TICKER_SPEED_PX_PER_SECOND*(elapsedMs/1000);
         if(tickerScrollState.position>=tickerScrollHeight)tickerScrollState.position%=tickerScrollHeight;
         tickerBox.scrollTop=tickerScrollState.position;
