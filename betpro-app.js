@@ -6180,6 +6180,30 @@ function betproFrenchNumber(raw){
  const a=whole.length>12||whole.length>1&&whole[0]==='0'?spell(whole):integer(Number(whole));
  return fraction===undefined?a:a+' virgule '+(fraction.length<=2&&fraction[0]!=='0'?integer(Number(fraction)):spell(fraction));
 }
+const BETPRO_TTS_ISO=Object.fromEntries("ABWAW AFGAF AGOAO AIAAI ALAAX ALBAL ANDAD AREAE ARGAR ARMAM ASMAS ATAAQ ATFTF ATGAG AUSAU AUTAT AZEAZ BDIBI BELBE BENBJ BESBQ BFABF BGDBD BGRBG BHRBH BHSBS BIHBA BLMBL BLRBY BLZBZ BMUBM BOLBO BRABR BRBBB BRNBN BTNBT BVTBV BWABW CAFCF CANCA CCKCC CHECH CHLCL CHNCN CIVCI CMRCM CODCD COGCG COKCK COLCO COMKM CPVCV CRICR CUBCU CUWCW CXRCX CYMKY CYPCY CZECZ DEUDE DJIDJ DMADM DNKDK DOMDO DZADZ ECUEC EGYEG ERIER ESHEH ESPES ESTEE ETHET FINFI FJIFJ FLKFK FRAFR FROFO FSMFM GABGA GBRGB GEOGE GGYGG GHAGH GIBGI GINGN GLPGP GMBGM GNBGW GNQGQ GRCGR GRDGD GRLGL GTMGT GUFGF GUMGU GUYGY HKGHK HMDHM HNDHN HRVHR HTIHT HUNHU IDNID IMNIM INDIN IOTIO IRLIE IRNIR IRQIQ ISLIS ISRIL ITAIT JAMJM JEYJE JORJO JPNJP KAZKZ KENKE KGZKG KHMKH KIRKI KNAKN KORKR KWTKW LAOLA LBNLB LBRLR LBYLY LCALC LIELI LKALK LSOLS LTULT LUXLU LVALV MACMO MAFMF MARMA MCOMC MDAMD MDGMG MDVMV MEXMX MHLMH MKDMK MLIML MLTMT MMRMM MNEME MNGMN MNPMP MOZMZ MRTMR MSRMS MTQMQ MUSMU MWIMW MYSMY MYTYT NAMNA NCLNC NERNE NFKNF NGANG NICNI NIUNU NLDNL NORNO NPLNP NRUNR NZLNZ OMNOM PAKPK PANPA PCNPN PERPE PHLPH PLWPW PNGPG POLPL PRIPR PRKKP PRTPT PRYPY PSEPS PYFPF QATQA REURE ROURO RUSRU RWARW SAUSA SDNSD SENSN SGPSG SGSGS SHNSH SJMSJ SLBSB SLESL SLVSV SMRSM SOMSO SPMPM SRBRS SSDSS STPST SURSR SVKSK SVNSI SWESE SWZSZ SXMSX SYCSC SYRSY TCATC TCDTD TGOTG THATH TJKTJ TKLTK TKMTM TLSTL TONTO TTOTT TUNTN TURTR TUVTV TWNTW TZATZ UGAUG UKRUA UMIUM URYUY USAUS UZBUZ VATVA VCTVC VENVE VGBVG VIRVI VNMVN VUTVU WLFWF WSMWS YEMYE ZAFZA ZMBZM ZWEZW".split(' ').map(x=>[x.slice(0,3),x.slice(3)]));
+const BETPRO_TTS_COUNTRY_ALIASES={"GER":"DE","SUI":"CH","NED":"NL","GRE":"GR","DEN":"DK","POR":"PT","CRO":"HR","SLO":"SI","SVK":"SK","CZE":"CZ","BUL":"BG","ROU":"RO","RSA":"ZA","CHI":"CL","URU":"UY","PAR":"PY","CRC":"CR","KSA":"SA","UAE":"AE","IRI":"IR","INA":"ID","MAS":"MY","PHI":"PH","SIN":"SG","TPE":"TW","HKG":"HK","ALG":"DZ","MAR":"MA","TUN":"TN","NGR":"NG","ZIM":"ZW","ZAM":"ZM","SUD":"SD","ENG":"GB-ENG","SCO":"GB-SCT","WAL":"GB-WLS","NIR":"GB-NIR","KOS":"XK"};
+const BETPRO_TTS_WORDS={"PSG":"Paris Saint-Germain","EPL":"Premier League","UCL":"Ligue des champions","UEL":"Ligue Europa","UECL":"Ligue Conférence","UWCL":"Ligue des champions féminine","LDC":"Ligue des champions","L1":"Ligue un","L2":"Ligue deux","FIFA":"Fifa","UEFA":"Uéfa","CONCACAF":"Concacaf","CONMEBOL":"Conmebol","FFF":"Fédération française de football","LFP":"Ligue de football professionnel","VAR":"assistance vidéo à l’arbitrage","AET":"après prolongation","HT":"mi-temps","TAB":"tirs au but","AGG":"score cumulé","BTTS":"les deux équipes marquent","DNB":"remboursé en cas de match nul","H2H":"confrontations directes","O/U":"plus ou moins","1X2":"victoire domicile, nul ou victoire extérieure","xG":"buts attendus","xGA":"buts attendus contre l’équipe","xA":"passes décisives attendues","SOT":"tirs cadrés","PPDA":"passes adverses par action défensive","ATP":"A T P","WTA":"W T A","ITF":"Fédération internationale de tennis","W/O":"forfait avant le match","DQ":"disqualification","QF":"quarts de finale","SF":"demi-finale","R16":"huitièmes de finale","R32":"seizièmes de finale","TB":"jeu décisif","SET":"set","BO3":"au meilleur des trois manches","BO5":"au meilleur des cinq manches","NBA":"N B A","WNBA":"W N B A","NCAA":"N C A A","NFL":"N F L","NHL":"N H L","MLB":"M L B","FIBA":"Fiba","OT":"prolongation","Q1":"premier quart-temps","Q2":"deuxième quart-temps","Q3":"troisième quart-temps","Q4":"quatrième quart-temps","PPG":"points par match","RPG":"rebonds par match","APG":"passes décisives par match","FGM":"tirs réussis","FGA":"tirs tentés","FG%":"pourcentage de réussite aux tirs","3P%":"réussite à trois points","FT%":"réussite aux lancers francs","REB":"rebonds","AST":"passes décisives","STL":"interceptions","BLK":"contres","TOV":"ballons perdus","PTS":"points","QB":"quarterback","MMA":"M M A","UFC":"U F C","KO":"K O","TKO":"K O technique","UD":"décision unanime","F1":"Formule un","F2":"Formule deux","F3":"Formule trois","FIA":"Fédération internationale de l’automobile","DRS":"système de réduction de traînée","DNF":"abandon","DNS":"non-partant","DSQ":"disqualifié","VSC":"voiture de sécurité virtuelle","FP1":"première séance d’essais libres","FP2":"deuxième séance d’essais libres","FP3":"troisième séance d’essais libres","WEC":"championnat du monde d’endurance","WRC":"championnat du monde des rallyes","UCI":"Union cycliste internationale","ITT":"contre-la-montre individuel","TTT":"contre-la-montre par équipes","GPM":"grand prix de la montagne","RWC":"Coupe du monde de rugby","EPCR":"E P C R","TMO":"arbitrage vidéo","PMU":"P M U","HKJC":"Hong Kong Jockey Club","DAI":"disqualifié pour allure irrégulière","D4":"déferré des quatre pieds","ROI":"retour sur investissement","EV":"espérance de gain","LIVE":"en direct","PREMATCH":"avant-match","MVP":"meilleur joueur","CET":"heure normale d’Europe centrale","CEST":"heure d’été d’Europe centrale","UTC":"temps universel coordonné","GMT":"heure de Greenwich","HKT":"heure de Hong Kong","JST":"heure du Japon","KST":"heure de Corée du Sud","BST":"heure d’été britannique","EST":"heure normale de l’Est nord-américain","EDT":"heure d’été de l’Est nord-américain","PST":"heure normale du Pacifique nord-américain","PDT":"heure d’été du Pacifique nord-américain","AEST":"heure normale de l’Est australien","AEDT":"heure d’été de l’Est australien","USA":"États-Unis","UK":"Royaume-Uni","UE":"Union européenne","UAE":"Émirats arabes unis"};
+
+function betproTtsCountry(code){
+ const region=BETPRO_TTS_COUNTRY_ALIASES[code]||BETPRO_TTS_ISO[code]||(Object.values(BETPRO_TTS_ISO).includes(code)?code:null);
+ if(!region)return null;
+ const special={'GB-ENG':'Angleterre','GB-SCT':'Écosse','GB-WLS':'Pays de Galles','GB-NIR':'Irlande du Nord',XK:'Kosovo',TW:'Taïwan',GB:'Royaume-Uni',US:'États-Unis'};
+ try{return special[region]||new Intl.DisplayNames(['fr'],{type:'region',fallback:'none'}).of(region)||null;}catch(_){return special[region]||null;}
+}
+function betproTtsLexicon(text){
+ return String(text)
+  .replace(/\bS\s*[. ]\s*E\s*[. ]\s*T\b\.?/gi,'set')
+  .replace(/\bsets?\b/gi,m=>m.toLowerCase())
+  .replace(/\b(?:pays|nationalité|nation|lieu|territoire)\s*:\s*([A-Z]{2,3})\b/gi,(m,c)=>m.slice(0,m.lastIndexOf(c))+(betproTtsCountry(c.toUpperCase())||c))
+  .replace(/\(([A-Z]{3})\)/g,(m,c)=>Object.hasOwn(BETPRO_TTS_WORDS,c)?m:(betproTtsCountry(c)?'('+betproTtsCountry(c)+')':m))
+  .replace(/(?<![\p{L}\p{N}])(?:O\/U|W\/O|FG%|3P%|FT%|[A-Za-z0-9]+)(?![\p{L}\p{N}])/gu,key=>Object.hasOwn(BETPRO_TTS_WORDS,key)?BETPRO_TTS_WORDS[key]:key)
+  .replace(/\b(?:score|statut)\s*:\s*(FT|ET|PEN|RET|NP|DQ)\b/gi,(m,key)=>m.slice(0,m.lastIndexOf(key))+({FT:'match terminé',ET:'prolongation',PEN:'tirs au but',RET:'abandon',NP:'non-partant',DQ:'disqualification'}[key.toUpperCase()]))
+  .replace(/\b(?:lun|mar|mer|jeu|ven|sam|dim)\./gi,m=>({lun:'lundi',mar:'mardi',mer:'mercredi',jeu:'jeudi',ven:'vendredi',sam:'samedi',dim:'dimanche'}[m.slice(0,-1).toLowerCase()]))
+  .replace(/\b(?:janv|févr|avr|juil|sept|oct|nov|déc)\./gi,m=>({janv:'janvier',févr:'février',avr:'avril',juil:'juillet',sept:'septembre',oct:'octobre',nov:'novembre',déc:'décembre'}[m.slice(0,-1).toLowerCase()]))
+  .replace(/(\d+(?:[.,]\d+)?)\s*(km\/h|m\/s|km|cm|mm|kg|mg|min|sec|ms|mph|°C|°F|kWh|USD|EUR|GBP|HKD|JPY|CHF)\b/gi,(_,n,u)=>n+' '+({'km/h':'kilomètres par heure','m/s':'mètres par seconde',km:'kilomètres',cm:'centimètres',mm:'millimètres',kg:'kilogrammes',mg:'milligrammes',min:'minutes',sec:'secondes',ms:'millisecondes',mph:'miles par heure','°c':'degrés Celsius','°f':'degrés Fahrenheit',kwh:'kilowattheures',usd:'dollars américains',eur:'euros',gbp:'livres sterling',hkd:'dollars de Hong Kong',jpy:'yens',chf:'francs suisses'}[u.toLowerCase()]))
+  .replace(/\b(1[0-2]|[1-9])\s*:\s*([0-5]\d)\s*(AM|PM)\b/gi,(_,h,m,p)=>(Number(h)%12+(p.toUpperCase()==='PM'?12:0))+':'+m)
+  .replace(/\b(1[0-2]|[1-9])\s*(AM|PM)\b/gi,(_,h,p)=>(Number(h)%12+(p.toUpperCase()==='PM'?12:0))+':00');
+}
 function ttsClean(text){
  let s=String(text||'').normalize('NFC')
   .replace(/\r\n?/g,'\n')
@@ -6194,6 +6218,7 @@ function ttsClean(text){
   .replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\uFE0E\uFE0F\u200D\u20E3])/gu,' ')
   .replace(/[✓✔✗✘☐☑☒●○■□◆◇►▶▷★☆]/g,' ')
   .replace(/[\x60*_#~\\]+/g,' ')
+  .replace(/[\s\S]+/,betproTtsLexicon)
   .replace(/\bBTTS\b/gi,'les deux équipes marquent')
   .replace(/\bEPL\b/g,'Premier League').replace(/\bUCL\b/g,'Ligue des champions')
   .replace(/\bO\s*\/\s*U\b/gi,'plus ou moins')
@@ -6259,6 +6284,7 @@ function ttsPlayLabel(active){
   const label=!active?'▶ Écouter':TTS.paused?'▶ Reprendre':'⏸ Pause';
   const description=!active?'Écouter cette réponse':TTS.paused?'Reprendre la lecture':'Mettre la lecture en pause';
   el.textContent=label;
+  el.hidden=!!active;
   el.setAttribute('aria-pressed',String(!!active));
   el.title=description;
   el.setAttribute('aria-label',description);
