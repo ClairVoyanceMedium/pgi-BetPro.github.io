@@ -361,8 +361,9 @@ a{color:var(--neon);text-decoration:none}
 #news-ticker-scroll-box{height:270px;overflow-y:scroll;position:relative;border:1px solid rgba(0,212,255,.1);border-radius:10px;background:rgba(0,0,0,.25);scroll-behavior:auto;overscroll-behavior:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch;cursor:grab}
 #news-ticker-scroll-box:active{cursor:grabbing}
 /* Limite fixe du flux : séparation et disparition progressive des titres en haut. */
-#news-ticker-frame{position:relative;isolation:isolate;border-radius:10px;overflow:hidden;margin-top:12px;padding-top:0;background:var(--bg);border-top:2px solid #35cce9;box-shadow:0 -4px 14px rgba(0,212,255,.18)}
-#news-ticker-frame::after{content:'';position:absolute;top:0;left:1px;right:5px;height:30px;z-index:2;pointer-events:none;background:linear-gradient(180deg,var(--bg) 0%,rgba(6,8,16,.92) 22%,rgba(6,8,16,.40) 65%,rgba(6,8,16,0) 100%)}
+#news-ticker-frame{position:relative;isolation:isolate;border-radius:10px;overflow:hidden;margin-top:12px;padding-top:0;background:var(--bg);box-shadow:0 -4px 14px rgba(0,212,255,.18)}
+#news-ticker-frame::before{content:'';position:absolute;inset:0;z-index:5;pointer-events:none;border-top:2px solid #35d7f5;border-radius:10px 10px 0 0}
+#news-ticker-frame::after{content:'';position:absolute;top:2px;left:1px;right:5px;height:30px;z-index:2;pointer-events:none;background:linear-gradient(180deg,var(--bg) 0%,rgba(6,8,16,.92) 22%,rgba(6,8,16,.40) 65%,rgba(6,8,16,0) 100%)}
 #news-ticker-scroll-box::-webkit-scrollbar{width:4px}
 #news-ticker-scroll-box::-webkit-scrollbar-track{background:transparent}
 #news-ticker-scroll-box::-webkit-scrollbar-thumb{background:rgba(0,212,255,.25);border-radius:4px}
