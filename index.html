@@ -3879,12 +3879,16 @@ a{color:var(--neon);text-decoration:none}
 @media(max-width:355px){#app .betpro-mobile-brand .bp-wordmark{width:clamp(125px,48vw,170px)}}
 
 /* Titre sportif compact, assorti au lettrage premium. */
-#s-dash>.bp-dashboard-title-wrap{padding:10px 4px 12px;margin:0 0 25px;text-align:center}
+#s-dash>.bp-dashboard-title-wrap{padding:16px 4px 12px;margin:0 0 25px;text-align:center}
 #s-dash .bp-dashboard-title{font:750 clamp(22px,3vw,34px)/1.2 var(--hd);letter-spacing:-.04em;color:#edf3fc;text-transform:none;margin:0;white-space:normal;text-wrap:balance}
 #s-dash .bp-dashboard-title span{color:#c3a9ff;background:linear-gradient(110deg,#d9c5ff,#b38af5 48%,#62c9ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 #s-dash>.bp-dashboard-title-wrap::after{content:"";display:block;width:110px;height:1.5px;margin:12px auto 0;background:linear-gradient(90deg,transparent,#b68bff,#65caff,transparent);border-radius:8px}
-@media(max-width:768px){#s-dash .bp-dashboard-title{font-size:clamp(20px,6.1vw,29px)}#s-dash>.bp-dashboard-title-wrap{padding:8px 0 9px;margin-bottom:22px}}
+@media(max-width:768px){#s-dash .bp-dashboard-title{font-size:clamp(20px,6.1vw,29px)}#s-dash>.bp-dashboard-title-wrap{padding:14px 0 9px;margin-bottom:22px}}
 @supports not ((background-clip:text) or (-webkit-background-clip:text)){#s-dash .bp-dashboard-title span{background:none;-webkit-text-fill-color:currentColor}}
+/* Filet doré commun aux actions d’analyse du Chat Expert, sans modifier leur fond. */
+#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action){border:1.5px solid #d4af37!important;box-shadow:0 0 0 1px rgba(212,175,55,.16) inset,0 0 8px rgba(212,175,55,.16)}
+#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):is(:hover,:focus-visible){border-color:#f1d17b!important;box-shadow:0 0 0 1px rgba(241,209,123,.22) inset,0 0 11px rgba(212,175,55,.24)}
+#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):focus-visible{outline:2px solid #f1d17b;outline-offset:2px}
 </style>
 </head>
 <body>
