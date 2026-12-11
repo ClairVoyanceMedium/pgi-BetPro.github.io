@@ -3879,16 +3879,21 @@ a{color:var(--neon);text-decoration:none}
 @media(max-width:355px){#app .betpro-mobile-brand .bp-wordmark{width:clamp(125px,48vw,170px)}}
 
 /* Titre sportif compact, assorti au lettrage premium. */
-#s-dash>.bp-dashboard-title-wrap{padding:16px 4px 12px;margin:0 0 25px;text-align:center}
+#s-dash>.bp-dashboard-title-wrap{padding:24px 4px 12px;margin:0 0 25px;text-align:center}
 #s-dash .bp-dashboard-title{font:750 clamp(22px,3vw,34px)/1.2 var(--hd);letter-spacing:-.04em;color:#edf3fc;text-transform:none;margin:0;white-space:normal;text-wrap:balance}
 #s-dash .bp-dashboard-title span{color:#c3a9ff;background:linear-gradient(110deg,#d9c5ff,#b38af5 48%,#62c9ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 #s-dash>.bp-dashboard-title-wrap::after{content:"";display:block;width:110px;height:1.5px;margin:12px auto 0;background:linear-gradient(90deg,transparent,#b68bff,#65caff,transparent);border-radius:8px}
-@media(max-width:768px){#s-dash .bp-dashboard-title{font-size:clamp(20px,6.1vw,29px)}#s-dash>.bp-dashboard-title-wrap{padding:14px 0 9px;margin-bottom:22px}}
+@media(max-width:768px){#s-dash .bp-dashboard-title{font-size:clamp(20px,6.1vw,29px)}#s-dash>.bp-dashboard-title-wrap{padding:22px 0 9px;margin-bottom:22px}}
 @supports not ((background-clip:text) or (-webkit-background-clip:text)){#s-dash .bp-dashboard-title span{background:none;-webkit-text-fill-color:currentColor}}
-/* Filet doré commun aux actions d’analyse du Chat Expert, sans modifier leur fond. */
-#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action){border:1.5px solid #d4af37!important;box-shadow:0 0 0 1px rgba(212,175,55,.16) inset,0 0 8px rgba(212,175,55,.16)}
-#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):is(:hover,:focus-visible){border-color:#f1d17b!important;box-shadow:0 0 0 1px rgba(241,209,123,.22) inset,0 0 11px rgba(212,175,55,.24)}
-#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):focus-visible{outline:2px solid #f1d17b;outline-offset:2px}
+/* Filet métallique identique à Suivre le résultat ; fond des actions conservé. */
+#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action){position:relative;border:1px solid #e2bb65!important;box-shadow:inset 0 1px 0 rgba(255,246,206,.12),0 0 0 1px rgba(200,159,82,.16),0 2px 14px rgba(229,181,84,.19)}
+#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):is(:hover,:focus-visible){box-shadow:inset 0 1px 0 rgba(255,246,206,.18),0 0 0 1px rgba(237,196,117,.31),0 0 18px rgba(239,191,99,.27)}
+#app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):focus-visible{outline:2px solid #f5d78c;outline-offset:3px}
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){
+ #app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action){border-color:transparent!important}
+ #app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action)::before{content:"";position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(125deg,#90682b 0%,#fff2c7 24%,#e2bb65 46%,#a47731 72%,#f3d995 100%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+ #app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):is(:hover,:focus-visible)::before{filter:brightness(1.11)}
+}
 </style>
 </head>
 <body>
