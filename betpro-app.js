@@ -6063,6 +6063,8 @@ async function ttsNeuralSpeak(token,onFailure){
   if(ctx.state!=='running')await ctx.resume();
   if(ctx.state!=='running')throw new Error('Audio bloqué par le navigateur');
   while(token===TTS.token&&TTS.i<TTS.chunks.length){
+   while(token===TTS.token&&TTS.paused)await new Promise(resolve=>setTimeout(resolve,150));
+   if(token!==TTS.token)return;
    ttsStatus(TTS.paused?'Lecture en pause.':'Lecture en français · '+(TTS.i+1)+'/'+TTS.chunks.length);
    const controller=new AbortController();
    BETPRO_AUDIO_NEURAL.controller=controller;
@@ -6082,6 +6084,7 @@ async function ttsNeuralSpeak(token,onFailure){
    if(token!==TTS.token)return;
    if(mp3.byteLength<100)throw new Error('Audio vocal vide');
    const decoded=await ctx.decodeAudioData(mp3);
+   while(token===TTS.token&&TTS.paused)await new Promise(resolve=>setTimeout(resolve,150));
    if(token!==TTS.token)return;
    await new Promise((resolve,reject)=>{
     if(token!==TTS.token){resolve();return;}
@@ -6196,10 +6199,9 @@ function ttsClean(text){
   .replace(/\bO\s*\/\s*U\b/gi,'plus ou moins')
   .replace(/\b1X2\b/gi,'un, nul ou deux')
   .replace(/\bvs\.?(?=\s|$)/gi,'contre')
-  .replace(/\b((?:heure|horaire|début|départ|coup d’envoi|à)\s*:?\s*)(\d{1,2}):(\d{2})\b/gi,'$1$2 heures $3')
-  .replace(/\b(\d{1,2})[hH](\d{2})(?=\s|$|[.,;!?])/g,'$1 heures $2')
-  .replace(/\b(\d{1,2})\s*[hH]\s*(\d{2})\b/g,'$1 heures $2')
-  .replace(/\b(\d{1,2})[hH]\b/g,'$1 heures')
+  .replace(/\b(?:score|résultat|sets?)\s*(?::\s*)?(\d{1,3})\s*:\s*(\d{1,3})\b/gi,(m,a,b)=>m.replace(/\d{1,3}\s*:\s*\d{1,3}/,a+' à '+b))
+  .replace(/\b([01]?\d|2[0-3])\s*(?::|[hH])\s*([0-5]\d)\b/g,(_,h,m)=>Number(h)===0?(Number(m)===0?'minuit':'minuit '+Number(m)):Number(h)+' heure'+(Number(h)===1?'':'s')+(Number(m)?' '+Number(m):''))
+  .replace(/\b([01]?\d|2[0-4])\s*[hH]\b/g,(_,h)=>Number(h)===0?'minuit':Number(h)+' heure'+(Number(h)===1?'':'s'))
   .replace(/(\d+(?:[.,]\d+)?)\s*%/g,'$1 pour cent')
   .replace(/(\d+(?:[.,]\d+)?)\s*€/g,'$1 euros')
   .replace(/(\d+(?:[.,]\d+)?)\s*[°º](?=\s|$|[.,;!?])/g,'$1 degrés')
@@ -6221,6 +6223,7 @@ function ttsClean(text){
   .replace(/[\[\]{}()«»“”"<>@^$%€+=:;!?…]/g,c=>/[!?;:]/.test(c)?c: c==='…'?'. ':' ')
   .replace(/\n+/g,'. ')
   .replace(/[^\p{L}\p{N}\p{M}\s.,;:!?ʼ’']/gu,' ')
+  .replace(/\b1 heure\b/g,'une heure')
   .replace(/\d{1,3}(?:[\u00a0\u202f ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g,betproFrenchNumber)
   .replace(/\s+([.,;:!?])/g,'$1')
   .replace(/(?:[.,;:!?]\s*){2,}/g,m=>m.includes('?')?'? ':m.includes('!')?'! ':'. ')
@@ -6265,30 +6268,35 @@ function ttsPlayLabel(active){
   pauseBtn.textContent=TTS.paused?'▶ Reprendre':'⏸ Pause';
   pauseBtn.setAttribute('aria-label',TTS.paused?'Reprendre la lecture':'Mettre la lecture en pause');
   pauseBtn.setAttribute('aria-pressed',String(!!active&&TTS.paused));
-  pauseBtn.style.display=active?'':'none';
+  pauseBtn.style.display='';
+  pauseBtn.disabled=!active;
+  if(!active)pauseBtn.textContent='Pause';
  }
 }
 function ttsTogglePause(){
- // Ne jamais refaire une requête réseau ni revenir au début de la phrase.
  if(!TTS.chunks.length)return;
- const wasPaused=TTS.paused;
- TTS.paused=!wasPaused;
- const ctx=BETPRO_AUDIO_LOCAL.ctx;
- if(TTS.paused){
-  // Suspendre l'horloge WebAudio gèle exactement la position du MP3 en cours.
-  if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});
-  if(ttsSupported()&&TTS.utterance)try{speechSynthesis.pause();}catch(_){}
-  ttsStatus('Lecture en pause. Appuyez sur Reprendre pour continuer.');
- }else{
-  if(ctx&&ctx.state==='suspended'){
-   try{const p=ctx.resume();if(p&&typeof p.catch==='function')p.catch(()=>{
-    if(TTS.chunks.length){TTS.paused=true;ttsPlayLabel(true);ttsStatus('La reprise audio est bloquée par Chrome. Appuyez sur Reprendre.');}
-   });}catch(_){TTS.paused=true;}
-  }
-  if(ttsSupported()&&TTS.utterance)try{speechSynthesis.resume();}catch(_){}
-  if(!TTS.paused)ttsStatus('Lecture reprise.');
- }
+ const token=TTS.token,ctx=BETPRO_AUDIO_LOCAL.ctx;
+ TTS.paused=!TTS.paused;
+ const paused=TTS.paused;
  ttsPlayLabel(true);
+ // Le contexte audio est suspendu sans détruire le MP3 ni changer le segment courant.
+ const sync=()=>{
+  if(token!==TTS.token||!ctx)return;
+  const desired=TTS.paused;
+  try{
+   const pending=desired?ctx.suspend():ctx.resume();
+   Promise.resolve(pending).then(()=>{
+    if(token===TTS.token&&desired!==TTS.paused)sync();
+   }).catch(()=>{
+    if(token!==TTS.token||desired!==TTS.paused)return;
+    TTS.paused=!desired;ttsPlayLabel(true);
+    ttsStatus('Commande audio bloquée par le navigateur. Réessayez.');
+   });
+  }catch(_){}
+ };
+ if(ctx&&BETPRO_AUDIO_NEURAL.playing)sync();
+ if(ttsSupported()&&TTS.utterance)try{if(paused)speechSynthesis.pause();else speechSynthesis.resume();}catch(_){}
+ ttsStatus(paused?'Lecture en pause.':'Lecture reprise.');
 }
 function ttsFinish(status){
  ttsClearTimers();ttsPlayLabel(false);
@@ -6323,6 +6331,7 @@ function ttsSpeak(text,replayId,automatic=false){
  const fail=message=>{if(token!==TTS.token)return;ttsStop(true);ttsStatus(message);};
  const next=()=>{
   if(token!==TTS.token)return;
+  if(TTS.paused){TTS.nextTimer=setTimeout(next,150);return;}
   if(TTS.i>=TTS.chunks.length){ttsFinish('Lecture terminée.');return;}
   ttsClearTimers();
   const availableVoices=ttsGetVoices();
@@ -6351,12 +6360,14 @@ function ttsSpeak(text,replayId,automatic=false){
   try{if(synth.paused)synth.resume();synth.speak(utter);}
   catch(e){fail('Impossible de lire la réponse : '+String(e?.message||e).slice(0,80));return;}
   if(token!==TTS.token||settled)return;
-  TTS.startupTimer=setTimeout(()=>{
+  const startupCheck=()=>{
    if(token!==TTS.token||settled||started)return;
+   if(TTS.paused){TTS.startupTimer=setTimeout(startupCheck,1000);return;}
    if(synth.speaking){started=true;ttsStatus('Lecture vocale en cours…');return;}
    if(!TTS.retried){TTS.retried=true;settled=true;ttsClearTimers();try{synth.cancel();}catch(_){}TTS.nextTimer=setTimeout(()=>next(),350);}
    else fail('La voix native ne démarre pas.');
-  },3000);
+  };
+  TTS.startupTimer=setTimeout(startupCheck,3000);
   const watchdog=()=>{
    if(token!==TTS.token||settled)return;
    if(TTS.paused||synth.speaking||synth.pending){TTS.chunkTimer=setTimeout(watchdog,5000);return;}
