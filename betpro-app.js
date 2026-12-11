@@ -6392,8 +6392,25 @@ function ttsToggleAuto(){
 }
 function ttsSetSpeed(v){TTS.speed=Math.max(.7,Math.min(1.2,parseFloat(v)||.85));ttsSavePrefs();}
 function ttsSetVoice(v){const match=ttsGetVoices().find(x=>ttsFrenchVoice(x)&&(x.voiceURI||x.name)===String(v||''));TTS.voiceKey=match?(match.voiceURI||match.name):'';TTS.voiceIdx=-1;ttsSavePrefs();}
+// Le lecteur ne lit jamais le rapport intégral : une synthèse séparée, ou une réponse courte non technique.
+function betproVoiceBrief(answer,summary){
+ const unavailable='La synthèse vocale est indisponible pour cette réponse. Les détails restent affichés à l’écran.';
+ const safe=value=>{
+  const s=String(value||'').trim();
+  if(!s||s.length>950||s.split(/\s+/).length>115)return '';
+  if(/https?:\/\/|www\.|[\u007b\u007d]|(?:^|\n)\s*\|/i.test(s)||/\b(?:JSON|API|ESPN|Groq|Cloudflare|SQL|URL|HTTP|Benter|Poisson|logits?|endpoints?|backtest|calibration|tokens?|payload|dataset|xG|edge|EV|RSS)\b/i.test(s)||/(?:source[s]?|références?|bibliographie|rapport de collecte|données techniques|modèle statistique|probabilité implicite)\s*:/i.test(s)||/[=≥≤×÷]/.test(s))return '';
+  return s.replace(/^[ \t]*#{1,6}\s*/gm,'').replace(/\*\*/g,'').trim();
+ };
+ const spoken=safe(summary);if(spoken)return spoken;
+ // Les réponses factuelles simples (horaire, score, résultat) restent audibles, même sans champ vocal.
+ const original=String(answer||'').trim();
+ if(original.length<=520&&original.split('\n').filter(Boolean).length<=3){
+  const direct=safe(original);if(direct)return direct;
+ }
+ return unavailable;
+}
 function ttsReplay(msgId){
- const text=TTS.messages.get(Number(msgId))||document.getElementById('tts-msg-'+msgId)?.textContent||'';
+ const text=TTS.messages.get(Number(msgId))||betproVoiceBrief(document.getElementById('tts-msg-'+msgId)?.textContent||'');
  const id='tts-r-'+msgId;
  if(TTS.replay===id&&TTS.chunks.length){ttsTogglePause();return;}
  if(!text){ttsStatus('Réponse introuvable pour la lecture.');return;}
@@ -6448,16 +6465,17 @@ function chatMicToggle(){
  catch(_){CHAT_MIC.active=false;CHAT_MIC.recognition=null;chatMicStatus('Impossible d’activer le microphone.');}
 }
 
-function appendMsg(role,msgContent,meta){
+function appendMsg(role,msgContent,meta,voiceSummary){
+  const spoken=role==='bot'?betproVoiceBrief(msgContent,voiceSummary):'';
   const wrap=document.getElementById('chat-wrap');const div=document.createElement('div');div.className='msg '+role;
   const msgId=++TTS.msgId;
   const formatted=esc(msgContent).replace(/\*\*(.+?)\*\*/g,'<strong style="color:var(--tx)">$1</strong>').replace(/`(.+?)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
   const ico=role==='user'?'👤':BETPRO_CHAT_BOT_ICON;
-  if(role==='bot'){TTS.messages.set(msgId,String(msgContent));if(TTS.messages.size>90)TTS.messages.delete(TTS.messages.keys().next().value);}
+  if(role==='bot'){TTS.messages.set(msgId,spoken);if(TTS.messages.size>90)TTS.messages.delete(TTS.messages.keys().next().value);}
   const replayHtml=role==='bot'?`<div class="betpro-tts-controls"><button type="button" class="betpro-tts-play" id="tts-r-${msgId}" aria-pressed="false" aria-label="Écouter cette réponse" onclick="ttsReplay(${msgId})">▶ Écouter</button></div>`:'';
   div.innerHTML=`<div class="msg-ico ${role==='bot'?'msg-ico-bp':''}">${ico}</div><div style="flex:1;min-width:0"><div class="msg-bub" id="tts-msg-${msgId}" >${formatted}</div>${meta?`<div class="chat-meta">${esc(meta)}</div>`:''} ${replayHtml}</div>`;
   wrap.appendChild(div);wrap.scrollTop=wrap.scrollHeight;
-  if(role==='bot'&&TTS.enabled&&msgContent.length>2){setTimeout(()=>{if(TTS.enabled)ttsSpeak(msgContent,'tts-r-'+msgId,true);},80);}
+  if(role==='bot'&&TTS.enabled&&msgContent.length>2){setTimeout(()=>{if(TTS.enabled)ttsSpeak(spoken,'tts-r-'+msgId,true);},80);}
 }
 
 
@@ -6694,16 +6712,16 @@ async function sendChat(cardContext){
  if(cardContext?.card_research)betproFocusExpertConversation();
  try{
   const ctx=cardContext&&typeof cardContext==='object'?cardContext:(getCtx()||{});
-  const d=await api('/api/chat','POST',{messages:ctx.card_research?[{role:'user',content:q}]:chatHistory.slice(-10),context:ctx,research_mode:'deep',require_fresh_data:true,include_forums:true},{timeoutMs:90000,noCache:true});
+  const d=await api('/api/chat','POST',{messages:ctx.card_research?[{role:'user',content:q}]:chatHistory.slice(-10),context:ctx,research_mode:'deep',require_fresh_data:true,include_forums:true,voice_brief:true},{timeoutMs:90000,noCache:true});
   if(d?.ok===false||!String(d?.response||'').trim())throw Error(d?.error||'Aucune réponse retournée par le serveur');
   typing.remove();
   const answer=String(d?.response||'Recherche indisponible : aucune donnée vérifiée retournée.');
   chatHistory.push({role:'assistant',content:answer});
-  appendMsg('bot',answer);
+  appendMsg('bot',answer,null,d?.voice_summary);
   BETPRO_CHAT_LAST_RESEARCH=d||null;
   // Afficher l'annexe de sources uniquement quand elle a ete demandee.
   if(betproChatWantsSources(q))betproChatShowResearchSources(d||{});
- }catch(e){typing.remove();appendMsg('bot','La recherche sportive n’a pas abouti : '+(e?.message||'erreur réseau')+'. Aucun résultat n’a été inventé. Tu peux relancer cette demande.');if(!input.value){input.value=q;input.style.height='auto';input.style.height=Math.min(200,input.scrollHeight)+'px';} }
+ }catch(e){typing.remove();appendMsg('bot','La recherche sportive n’a pas abouti : '+(e?.message||'erreur réseau')+'. Aucun résultat n’a été inventé. Tu peux relancer cette demande.',null,'La recherche n’a pas abouti. Aucun résultat fiable à communiquer. Tu peux relancer la demande.');if(!input.value){input.value=q;input.style.height='auto';input.style.height=Math.min(200,input.scrollHeight)+'px';} }
  finally{typing.remove();btn.disabled=false;btn.innerHTML='▶';}
 }
 
