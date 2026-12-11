@@ -391,13 +391,14 @@ async function betproRefreshAll(trigger){
   window.location.replace(next.href);
 }
 
-function go(name) {
+function go(name,destination) {
   document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
   document.getElementById('s-'+name)?.classList.add('on');
   document.querySelector('[data-s="'+name+'"]')?.classList.add('on');
   cSb();
-  if(name==='chat')     betproPoissonLoadFixtures(betproPoissonPicker.mode);
+  if(name==='chat'&&destination!=='expert') betproPoissonLoadFixtures(betproPoissonPicker.mode);
+  if(name==='chat'&&destination==='expert') betproFocusExpertConversation();
   if(name==='results')  loadResults();
   if(name==='notes')    { notesLoad(); notesRender(); notesSyncCloud(); }
   if(name==='dash')     { setTimeout(loadTicker, 500); setTimeout(loadProfessionalMaturity, 700); }
@@ -6646,10 +6647,20 @@ function betproExpertCardButton(x){
 function betproExpertOpenCard(button){
  try{const x=JSON.parse(decodeURIComponent(button.dataset.expertCard));betproExpertRunCard(x);}catch(e){console.error('Chat Expert card',e);toast('Impossible d’ouvrir cette rencontre dans le Chat Expert.','err');}
 }
+// Les actions Chat Expert ouvrent la conversation, sans relancer ni réinitialiser Poisson.
+function betproFocusExpertConversation(){
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(!document.getElementById('s-chat')?.classList.contains('on'))return;
+  const wrap=document.getElementById('chat-wrap');
+  if(!wrap)return;
+  wrap.scrollIntoView({behavior:'instant',block:'start',inline:'nearest'});
+  wrap.scrollTop=wrap.scrollHeight;
+ }));
+}
 function betproExpertRunCard(x){
  const input=document.getElementById('chat-input'),btn=document.getElementById('chat-btn');
  if(!input||!btn){toast('Chat Expert indisponible : recharge la page.','err');return;}
- if(btn.disabled){if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat');document.getElementById('chat-wrap')?.scrollIntoView({block:'end'});toast('Une recherche Chat Expert est déjà en cours.','err');return;}
+ if(btn.disabled){if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat','expert');else betproFocusExpertConversation();toast('Une recherche Chat Expert est déjà en cours.','err');return;}
  const match=x.home&&x.away?x.home+' contre '+x.away:x.match;
  const parts=[x.origin&&'Rubrique : '+x.origin,x.sport&&'Sport : '+x.sport,x.competition&&'Compétition : '+x.competition,x.date&&'Date/heure : '+x.date,x.selection&&'Sélection affichée : '+x.selection,x.odds!=null&&'Cote affichée : '+x.odds,x.probability&&'Indicateur affiché : '+x.probability,x.score&&'Score affiché : '+x.score,x.score_home!=null&&x.score_away!=null&&'Score affiché : '+x.score_home+'-'+x.score_away,x.minute!=null&&'Période affichée : '+x.minute].filter(Boolean);
  const ctx={};for(const k of ['home','away','competition','score_home','score_away','minute'])if(x[k]!=null&&x[k]!=='')ctx[k]=x[k];
@@ -6657,7 +6668,7 @@ function betproExpertRunCard(x){
  if(x.date)ctx.start_time=x.date;
  if(x.sport_source)ctx.sport_source=x.sport_source;if(x.event_id)ctx.event_id=x.event_id;if(x.origin)ctx.origin=x.origin;
  ctx.card_research=true;if(x.match)ctx.match=x.match;if(x.race_id)ctx.race_id=x.race_id;if(x.selection)ctx.selection=x.selection;
- if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat');
+ if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat','expert');
  input.value='Analyse détaillée de '+match+'. '+parts.join(' | ')+'. Vérifie la rencontre, la forme récente, les absences, les cotes, les actualités et les forums pertinents. Donne les arguments pour et contre, les limites et les sources réellement consultées.';
  void sendChat(ctx);
 }
@@ -6680,7 +6691,7 @@ async function sendChat(cardContext){
  typing.className='msg bot';typing.id='typing';
  typing.innerHTML='<div class="msg-ico msg-ico-bp">'+BETPRO_CHAT_BOT_ICON+'</div><div class="msg-bub" style="color:var(--dm)">Recherche sportive multi-sources en cours…</div>';
  wrap.appendChild(typing);wrap.scrollTop=wrap.scrollHeight;
- if(cardContext?.card_research)typing.scrollIntoView({behavior:'auto',block:'end'});
+ if(cardContext?.card_research)betproFocusExpertConversation();
  try{
   const ctx=cardContext&&typeof cardContext==='object'?cardContext:(getCtx()||{});
   const d=await api('/api/chat','POST',{messages:ctx.card_research?[{role:'user',content:q}]:chatHistory.slice(-10),context:ctx,research_mode:'deep',require_fresh_data:true,include_forums:true},{timeoutMs:90000,noCache:true});
