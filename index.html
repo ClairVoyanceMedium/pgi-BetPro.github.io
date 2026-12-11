@@ -3604,7 +3604,7 @@ a{color:var(--neon);text-decoration:none}
 }
 #s-chat .betpro-expert-jump:focus-visible{outline:2px solid #d9ff84;outline-offset:3px}
 #s-chat .betpro-expert-jump .betpro-expert-jump-arrow{color:#b6ff00;font-size:19px;line-height:1}
-#s-chat #betpro-expert-title{scroll-margin-top:85px}
+#s-chat #betpro-expert-title,#s-chat #chat-wrap{scroll-margin-top:85px}
 .betpro-copy-mark{display:inline-block;flex:0 0 18px;vertical-align:middle}
 .copy-btn,#s-live .betpro-live-page-copy{gap:7px}
 @media(max-width:600px){
@@ -5418,7 +5418,7 @@ a{color:var(--neon);text-decoration:none}
     </div>
   </div>
 </div>
-<script defer src="./betpro-app.js?v=20261206-ticker-speed-v318"></script>
+<script defer src="./betpro-app.js?v=20261211-expert-navigation-v319"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -5440,14 +5440,14 @@ function analyzePsgFixture(m){
  if(!validMatch(m)||m.date_only||m.opponent_pending)return;
  const input=el('chat-input'),btn=el('chat-btn');
  if(!input||!btn||typeof sendChat!=='function'||typeof go!=='function'){if(typeof toast==='function')toast('Chat Expert indisponible : recharge la page.','err');return;}
- if(btn.disabled){go('chat');el('chat-wrap')?.scrollIntoView({block:'end'});if(typeof toast==='function')toast('Une recherche Chat Expert est déjà en cours.','err');return;}
+ if(btn.disabled){go('chat','expert');if(typeof toast==='function')toast('Une recherche Chat Expert est déjà en cours.','err');return;}
  const competition=String(m.competition||'Football'),feed=m.feed&&m.feed!=='all'?String(m.feed):competition==='Ligue 1'?'fra.1':competition==='Ligue des champions'?'uefa.champions':competition==='Coupe de France'?'fra.coupe_de_france':'';
  const stage=[m.round,m.matchday?'Journée '+m.matchday:'',m.leg].filter(Boolean).join(' · ');
  const match=String(m.home)+' contre '+String(m.away);
  const ctx={home:m.home,away:m.away,match,sport:'football',competition,start_time:m.start,origin:'Encart PSG · Matchs Live / À venir',card_research:true};
  if(feed)ctx.sport_source=feed.startsWith('soccer/')?feed:'soccer/'+feed;
  if(m.id&&/^\d+$/.test(String(m.id)))ctx.event_id=String(m.id);
- go('chat');
+ go('chat','expert');
  input.value='Analyse approfondie de '+match+' | '+competition+(stage?' | '+stage:'')+' | Coup d’envoi : '+new Date(m.start).toLocaleString('fr-FR',{timeZone:'Europe/Paris'})+' (heure de Paris). Vérifie cette rencontre et les informations récentes : forme des deux équipes, classement, confrontations, domicile/extérieur, absences, compositions, fatigue, statistiques offensives et défensives, cotes disponibles et actualités. Compare victoire domicile, match nul et victoire extérieur à 90 minutes. Indique le résultat le plus plausible, les arguments pour et contre, et les probabilités uniquement si elles reposent sur des données suffisantes. Pour un match à élimination directe, distingue le résultat à 90 minutes de la qualification éventuelle. Cite les sources réellement consultées, leurs dates, et les limites. Ne présente aucun résultat comme certain.';
  void sendChat(ctx);
 }
