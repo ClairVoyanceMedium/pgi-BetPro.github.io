@@ -398,7 +398,7 @@ function go(name,destination) {
   document.querySelector('[data-s="'+name+'"]')?.classList.add('on');
   cSb();
   if(name==='chat'&&destination!=='expert') betproPoissonLoadFixtures(betproPoissonPicker.mode);
-  if(name==='chat'&&destination==='expert') betproFocusExpertConversation();
+  if(name==='chat'&&destination==='expert'){betproEnableExpertVoice();betproFocusExpertConversation();}
   if(name==='results')  loadResults();
   if(name==='notes')    { notesLoad(); notesRender(); notesSyncCloud(); }
   if(name==='dash')     { setTimeout(loadTicker, 500); setTimeout(loadProfessionalMaturity, 700); }
@@ -6166,6 +6166,17 @@ function ttsInit(){
  }
  chatMicInit();
 }
+// Prononciation explicite des nombres français, y compris les décimales.
+function betproFrenchNumber(raw){
+ const digits=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize'];
+ const tens=['','','vingt','trente','quarante','cinquante','soixante'];
+ const under100=n=>{if(n<17)return digits[n];if(n<20)return 'dix-'+digits[n-10];if(n<70){const t=Math.floor(n/10),u=n%10;return tens[t]+(u===0?'':u===1?' et un':'-'+digits[u]);}if(n<80)return 'soixante'+(n===71?' et onze':'-'+under100(n-60));return 'quatre-vingt'+(n===80?'s':'-'+under100(n-80));};
+ const integer=n=>{if(n<100)return under100(n);if(n<1000){const h=Math.floor(n/100),u=n%100;return (h===1?'cent':digits[h]+' cent')+(u?' '+under100(u):h>1?'s':'');}for(const [v,label] of [[1000000000,'milliard'],[1000000,'million'],[1000,'mille']])if(n>=v){const q=Math.floor(n/v),u=n%v;let prefix=integer(q);if(v===1000)prefix=q===1?'':prefix.replace(/cents$|vingts$/,m=>m.slice(0,-1))+' ';else prefix+=' ';return prefix+label+(v!==1000&&q>1?'s':'')+(u?' '+integer(u):'');}return String(n);};
+ const s=String(raw).replace(/[\s\u00a0\u202f]/g,'');const [whole,fraction]=s.split(/[.,]/);const spell=x=>x.split('').map(d=>digits[Number(d)]).join(' ');
+ if(!/^\d+$/.test(whole))return raw;
+ const a=whole.length>12||whole.length>1&&whole[0]==='0'?spell(whole):integer(Number(whole));
+ return fraction===undefined?a:a+' virgule '+(fraction.length<=2&&fraction[0]!=='0'?integer(Number(fraction)):spell(fraction));
+}
 function ttsClean(text){
  let s=String(text||'').normalize('NFC')
   .replace(/\r\n?/g,'\n')
@@ -6193,8 +6204,6 @@ function ttsClean(text){
   .replace(/(\d+(?:[.,]\d+)?)\s*€/g,'$1 euros')
   .replace(/(\d+(?:[.,]\d+)?)\s*[°º](?=\s|$|[.,;!?])/g,'$1 degrés')
   .replace(/\b[nN][°º]\s*(\d+)/g,'numéro $1')
-  .replace(/(\d+)\.(\d+)/g,'$1 virgule $2')
-  .replace(/(\d+),(\d+)/g,'$1 virgule $2')
   .replace(/(\d)\s*[’′]\s*(?=\s|$|[.,;!?])/g,'$1 minutes')
   .replace(/\b(\d+)\s*[-–—:]\s*(\d+)\b/g,'$1 à $2')
   .replace(/(^|[\s(=])[-−]\s*(?=\d)/g,'$1moins ')
@@ -6212,10 +6221,11 @@ function ttsClean(text){
   .replace(/[\[\]{}()«»“”"<>@^$%€+=:;!?…]/g,c=>/[!?;:]/.test(c)?c: c==='…'?'. ':' ')
   .replace(/\n+/g,'. ')
   .replace(/[^\p{L}\p{N}\p{M}\s.,;:!?ʼ’']/gu,' ')
+  .replace(/\d{1,3}(?:[\u00a0\u202f ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g,betproFrenchNumber)
   .replace(/\s+([.,;:!?])/g,'$1')
   .replace(/(?:[.,;:!?]\s*){2,}/g,m=>m.includes('?')?'? ':m.includes('!')?'! ':'. ')
   .replace(/^[\s.,;:!?]+/,'').replace(/\s{2,}/g,' ').trim();
- return s.slice(0,7000);
+ return s;
 }
 function ttsChunks(text){
  const words=ttsClean(text).split(/\s+/).filter(Boolean),parts=[];let part='';
@@ -6232,7 +6242,7 @@ function ttsChunks(text){
   }
  }
  if(part)parts.push(part);
- return parts.slice(0,65);
+ return parts;
 }
 
 function ttsClearTimers(){
@@ -6325,7 +6335,7 @@ function ttsSpeak(text,replayId,automatic=false){
   TTS.utterance=utter;
   let settled=false,started=false;
   utter.onstart=()=>{if(settled||token!==TTS.token)return;started=true;TTS.hasStarted=true;ttsStatus('Lecture en cours · '+(TTS.i+1)+'/'+TTS.chunks.length);};
-  utter.onend=()=>{if(settled||token!==TTS.token)return;settled=true;ttsClearTimers();TTS.i++;TTS.nextTimer=setTimeout(()=>next(),80);};
+  utter.onend=()=>{if(settled||token!==TTS.token)return;settled=true;ttsClearTimers();TTS.i++;TTS.retried=false;TTS.nextTimer=setTimeout(()=>next(),80);};
   utter.onerror=e=>{
    if(settled||token!==TTS.token)return;settled=true;ttsClearTimers();
    const type=String(e?.error||'inconnue');
@@ -6347,12 +6357,13 @@ function ttsSpeak(text,replayId,automatic=false){
    if(!TTS.retried){TTS.retried=true;settled=true;ttsClearTimers();try{synth.cancel();}catch(_){}TTS.nextTimer=setTimeout(()=>next(),350);}
    else fail('La voix native ne démarre pas.');
   },3000);
-  TTS.chunkTimer=setTimeout(()=>{
+  const watchdog=()=>{
    if(token!==TTS.token||settled)return;
-   try{if(synth.paused)synth.resume();}catch(_){}
-   if(!synth.speaking&&!synth.pending)fail('Lecture vocale interrompue.');
-   else TTS.chunkTimer=setTimeout(()=>{if(token===TTS.token&&!settled)fail('Le lecteur vocal a cessé de répondre.');},6000);
-  },24000);
+   if(TTS.paused||synth.speaking||synth.pending){TTS.chunkTimer=setTimeout(watchdog,5000);return;}
+   if(!TTS.retried){TTS.retried=true;settled=true;ttsClearTimers();try{synth.cancel();}catch(_){}TTS.nextTimer=setTimeout(next,350);}
+   else fail('Lecture interrompue. Vous pouvez relancer la réponse.');
+  };
+  TTS.chunkTimer=setTimeout(watchdog,24000);
  };
  // WebAudio a été activé synchroniquement par le bouton, avant la requête.
  // Le TTS neuronal prime; seul le vrai TTS français natif peut prendre le relais.
@@ -6392,22 +6403,17 @@ function ttsToggleAuto(){
 }
 function ttsSetSpeed(v){TTS.speed=Math.max(.7,Math.min(1.2,parseFloat(v)||.85));ttsSavePrefs();}
 function ttsSetVoice(v){const match=ttsGetVoices().find(x=>ttsFrenchVoice(x)&&(x.voiceURI||x.name)===String(v||''));TTS.voiceKey=match?(match.voiceURI||match.name):'';TTS.voiceIdx=-1;ttsSavePrefs();}
-// Le lecteur ne lit jamais le rapport intégral : une synthèse séparée, ou une réponse courte non technique.
+// Lecture de toute la réponse utile, sans annexes techniques ni bibliographie.
 function betproVoiceBrief(answer,summary){
- const unavailable='La synthèse vocale est indisponible pour cette réponse. Les détails restent affichés à l’écran.';
- const safe=value=>{
-  const s=String(value||'').trim();
-  if(!s||s.length>950||s.split(/\s+/).length>115)return '';
-  if(/https?:\/\/|www\.|[\u007b\u007d]|(?:^|\n)\s*\|/i.test(s)||/\b(?:JSON|API|ESPN|Groq|Cloudflare|SQL|URL|HTTP|Benter|Poisson|logits?|endpoints?|backtest|calibration|tokens?|payload|dataset|xG|edge|EV|RSS)\b/i.test(s)||/(?:source[s]?|références?|bibliographie|rapport de collecte|données techniques|modèle statistique|probabilité implicite)\s*:/i.test(s)||/[=≥≤×÷]/.test(s))return '';
-  return s.replace(/^[ \t]*#{1,6}\s*/gm,'').replace(/\*\*/g,'').trim();
- };
- const spoken=safe(summary);if(spoken)return spoken;
- // Les réponses factuelles simples (horaire, score, résultat) restent audibles, même sans champ vocal.
- const original=String(answer||'').trim();
- if(original.length<=520&&original.split('\n').filter(Boolean).length<=3){
-  const direct=safe(original);if(direct)return direct;
- }
- return unavailable;
+ const raw=String(answer||'').trim();
+ const lines=raw.split('\n');let annex=false;
+ const useful=lines.filter(line=>{
+  const plain=line.replace(/^[\s#*>\-]+/,'').trim();
+  if(/^(?:sources? consultées|références|bibliographie|rapport de collecte|détails techniques|couverture de recherche|modèles? SPORT BetPro D1|événements BetPro D1|cotes historiques BetPro D1)(?:\s|:|$)/i.test(plain)){annex=true;return false;}
+  if(/^(?:conclusion|orientation|direction|résultat|favori|analyse sportive|recommandation|prudence)(?:\s|:|$)/i.test(plain))annex=false;
+  return !annex&&!/^(?:\|.*\||https?:\/\/|www\.|[\s\-\|:]+$)/i.test(plain)&&!/\b(?:JSON|payload|endpoint|SQL|HTTP)\b/i.test(plain);
+ }).join('\n').trim();
+ return useful||String(summary||'').trim()||'Aucune conclusion exploitable à communiquer pour cette réponse.';
 }
 function ttsReplay(msgId){
  const text=TTS.messages.get(Number(msgId))||betproVoiceBrief(document.getElementById('tts-msg-'+msgId)?.textContent||'');
@@ -6473,9 +6479,9 @@ function appendMsg(role,msgContent,meta,voiceSummary){
   const ico=role==='user'?'👤':BETPRO_CHAT_BOT_ICON;
   if(role==='bot'){TTS.messages.set(msgId,spoken);if(TTS.messages.size>90)TTS.messages.delete(TTS.messages.keys().next().value);}
   const replayHtml=role==='bot'?`<div class="betpro-tts-controls"><button type="button" class="betpro-tts-play" id="tts-r-${msgId}" aria-pressed="false" aria-label="Écouter cette réponse" onclick="ttsReplay(${msgId})">▶ Écouter</button></div>`:'';
-  div.innerHTML=`<div class="msg-ico ${role==='bot'?'msg-ico-bp':''}">${ico}</div><div style="flex:1;min-width:0"><div class="msg-bub" id="tts-msg-${msgId}" >${formatted}</div>${meta?`<div class="chat-meta">${esc(meta)}</div>`:''} ${replayHtml}</div>`;
-  wrap.appendChild(div);wrap.scrollTop=wrap.scrollHeight;
-  if(role==='bot'&&TTS.enabled&&msgContent.length>2){setTimeout(()=>{if(TTS.enabled)ttsSpeak(spoken,'tts-r-'+msgId,true);},80);}
+  div.innerHTML=`<div class="msg-ico ${role==='bot'?'msg-ico-bp':''}">${ico}</div><div style="flex:1;min-width:0">${replayHtml}<div class="msg-bub" id="tts-msg-${msgId}" >${formatted}</div>${meta?`<div class="chat-meta">${esc(meta)}</div>`:''}</div>`;
+  wrap.appendChild(div);betproChatPositionMessage(div);
+  if(role==='bot'&&TTS.enabled&&spoken){ttsSpeak(spoken,'tts-r-'+msgId,true);}
 }
 
 
@@ -6514,7 +6520,6 @@ function betproChatShowResearchSources(data){
   (items||'<p>Aucune source sportive disponible pour cette question. Précise une équipe, un joueur, un sport ou une compétition si nécessaire.</p>')+
   (warnings.length?'<div class="betpro-chat-research-notices">'+warnings.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':'');
  wrap.appendChild(node);
- wrap.scrollTop=wrap.scrollHeight;
 }
 
 // Chat Expert : recherche factuelle directement dans les calendriers sportifs ESPN.
@@ -6666,18 +6671,31 @@ function betproExpertOpenCard(button){
  try{const x=JSON.parse(decodeURIComponent(button.dataset.expertCard));betproExpertRunCard(x);}catch(e){console.error('Chat Expert card',e);toast('Impossible d’ouvrir cette rencontre dans le Chat Expert.','err');}
 }
 // Les actions Chat Expert ouvrent la conversation, sans relancer ni réinitialiser Poisson.
+function betproEnableExpertVoice(){
+ ttsSetAutoEnabled(true);
+ ttsUnlockWebAudio();
+ try{if(ttsSupported())speechSynthesis.resume();}catch(_){}
+ ttsStatus('Lecture automatique des réponses activée.');
+}
+function betproChatPositionMessage(node){
+ const wrap=document.getElementById('chat-wrap');
+ if(!wrap||!node||!wrap.contains(node))return;
+ wrap.scrollTo({top:Math.max(0,wrap.scrollTop+node.getBoundingClientRect().top-wrap.getBoundingClientRect().top-8),behavior:'instant'});
+}
 function betproFocusExpertConversation(){
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   if(!document.getElementById('s-chat')?.classList.contains('on'))return;
+  const card=document.querySelector('#s-chat .betpro-expert-card');
+  if(card)card.scrollIntoView({behavior:'instant',block:'start',inline:'nearest'});
   const wrap=document.getElementById('chat-wrap');
-  if(!wrap)return;
-  wrap.scrollIntoView({behavior:'instant',block:'start',inline:'nearest'});
-  wrap.scrollTop=wrap.scrollHeight;
+  const msg=document.getElementById('typing')||Array.from(wrap?.querySelectorAll('.msg.bot')||[]).at(-1);
+  if(msg)betproChatPositionMessage(msg);
  }));
 }
 function betproExpertRunCard(x){
  const input=document.getElementById('chat-input'),btn=document.getElementById('chat-btn');
  if(!input||!btn){toast('Chat Expert indisponible : recharge la page.','err');return;}
+ betproEnableExpertVoice();
  if(btn.disabled){if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat','expert');else betproFocusExpertConversation();toast('Une recherche Chat Expert est déjà en cours.','err');return;}
  const match=x.home&&x.away?x.home+' contre '+x.away:x.match;
  const parts=[x.origin&&'Rubrique : '+x.origin,x.sport&&'Sport : '+x.sport,x.competition&&'Compétition : '+x.competition,x.date&&'Date/heure : '+x.date,x.selection&&'Sélection affichée : '+x.selection,x.odds!=null&&'Cote affichée : '+x.odds,x.probability&&'Indicateur affiché : '+x.probability,x.score&&'Score affiché : '+x.score,x.score_home!=null&&x.score_away!=null&&'Score affiché : '+x.score_home+'-'+x.score_away,x.minute!=null&&'Période affichée : '+x.minute].filter(Boolean);
@@ -6695,7 +6713,7 @@ async function sendChat(cardContext){
  const input=document.getElementById('chat-input'),btn=document.getElementById('chat-btn');
  const wrap=document.getElementById('chat-wrap');
  const q=input?.value.trim();if(!q||!btn||!wrap||btn.disabled)return;
- try{if(CHAT_MIC.active)chatMicStop();if(TTS.enabled&&ttsSupported()){ttsUnlockWebAudio();speechSynthesis.resume();}}catch(e){console.warn('Chat audio unavailable',e);}
+ try{if(CHAT_MIC.active)chatMicStop();if(cardContext?.card_research)betproEnableExpertVoice();if(TTS.enabled){ttsUnlockWebAudio();if(ttsSupported())speechSynthesis.resume();}}catch(e){console.warn('Chat audio unavailable',e);}
  chatHistory.push({role:'user',content:q});appendMsg('user',q);input.value='';betproChatVoiceDraftStarted=false;
  if(betproChatOnlySources(q)&&BETPRO_CHAT_LAST_RESEARCH?.sources?.length){
   const reply='Voici les sources utilisées pour ma réponse précédente.';
@@ -6708,7 +6726,7 @@ async function sendChat(cardContext){
  const typing=document.createElement('div');
  typing.className='msg bot';typing.id='typing';
  typing.innerHTML='<div class="msg-ico msg-ico-bp">'+BETPRO_CHAT_BOT_ICON+'</div><div class="msg-bub" style="color:var(--dm)">Recherche sportive multi-sources en cours…</div>';
- wrap.appendChild(typing);wrap.scrollTop=wrap.scrollHeight;
+ wrap.appendChild(typing);betproChatPositionMessage(typing);
  if(cardContext?.card_research)betproFocusExpertConversation();
  try{
   const ctx=cardContext&&typeof cardContext==='object'?cardContext:(getCtx()||{});
@@ -6720,7 +6738,7 @@ async function sendChat(cardContext){
   appendMsg('bot',answer,null,d?.voice_summary);
   BETPRO_CHAT_LAST_RESEARCH=d||null;
   // Afficher l'annexe de sources uniquement quand elle a ete demandee.
-  if(betproChatWantsSources(q))betproChatShowResearchSources(d||{});
+  if(!ctx.card_research&&betproChatWantsSources(q))betproChatShowResearchSources(d||{});
  }catch(e){typing.remove();appendMsg('bot','La recherche sportive n’a pas abouti : '+(e?.message||'erreur réseau')+'. Aucun résultat n’a été inventé. Tu peux relancer cette demande.',null,'La recherche n’a pas abouti. Aucun résultat fiable à communiquer. Tu peux relancer la demande.');if(!input.value){input.value=q;input.style.height='auto';input.style.height=Math.min(200,input.scrollHeight)+'px';} }
  finally{typing.remove();btn.disabled=false;btn.innerHTML='▶';}
 }
