@@ -3901,6 +3901,50 @@ a{color:var(--neon);text-decoration:none}
  #app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action)::before{content:"";position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(125deg,#90682b 0%,#fff2c7 24%,#e2bb65 46%,#a47731 72%,#f3d995 100%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
  #app button:is(.betpro-card-expert,.bp-psg-expert,.betpro-poisson-chat,.betpro-poisson-chat-action):is(:hover,:focus-visible)::before{filter:brightness(1.11)}
 }
+
+/* BetPro: ajustement responsive du Chat Expert et recherche des rencontres, isolés. */
+main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120px}
+#s-chat,#s-chat .betpro-expert-hero,#s-chat .betpro-expert-zone,#s-chat .betpro-expert-card,#s-chat .betpro-expert-quick,#s-chat #chat-wrap,#s-chat .chat-input-wrap,#s-chat #betpro-match-expert-status{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+#s-chat #betpro-match-expert-status{overflow-wrap:anywhere;white-space:normal}
+#s-chat #betpro-match-expert-status button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:40px}
+#s-chat #chat-wrap{overflow-x:hidden;overscroll-behavior-x:none}
+#s-chat #chat-wrap .msg{min-width:0;max-width:100%;width:100%;align-items:flex-start}
+#s-chat #chat-wrap .msg>div:not(.msg-ico){min-width:0;max-width:100%}
+#s-chat #chat-wrap .msg-bub{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal}
+#s-chat #chat-wrap .msg-bub code{white-space:pre-wrap;overflow-wrap:anywhere}
+#s-chat #chat-wrap .msg.user .msg-bub{width:fit-content;margin-left:auto}
+#s-chat #chat-wrap .msg.bot>.msg-bub{flex:1}
+#s-chat .betpro-expert-toolbar,#s-chat .tts-mini-bar,#s-chat .betpro-tts-controls{min-width:0;max-width:100%;flex-wrap:wrap}
+#s-chat .betpro-expert-toolbar .provider-badge,#s-chat .tts-mini-bar select{min-width:0;max-width:100%;white-space:normal}
+#s-chat .chat-input-wrap textarea{width:0;flex:1 1 0;min-width:0}
+#s-chat #quick-questions-wrap>*{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#s-chat .betpro-chat-source-item>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:768px){
+ main.mn:has(#s-chat.on){width:100%;max-width:100%;min-width:0}
+ #s-chat #chat-wrap .msg{gap:7px}
+ #s-chat #chat-wrap .msg-bub{font-size:13px;padding:10px 11px;line-height:1.65}
+ #s-chat #chat-wrap .msg-ico{width:28px;height:28px}
+ #s-chat #chat-wrap .msg-ico-bp{width:30px;height:30px}
+ #s-chat #chat-wrap{max-height:65vh;max-height:65dvh;min-height:126px}
+ #s-chat .betpro-expert-zone .tts-mini-bar select{flex:1 1 90px;max-width:100%}
+ #s-chat .betpro-expert-zone .chat-mic-btn{flex:0 0 42px;width:42px}
+ #s-chat #chat-btn.betpro-expert-submit{flex:0 0 46px;min-width:0;padding:8px}
+ #s-chat .chat-input-wrap textarea{font-size:16px;padding:9px}
+}
+@media(max-width:355px){
+ #s-chat .betpro-expert-zone .betpro-expert-card{padding:10px}
+ #s-chat .betpro-expert-zone .chat-input-wrap{gap:5px}
+ #s-chat #chat-btn.betpro-expert-submit{flex-basis:40px}
+ #s-chat .betpro-expert-zone .chat-mic-btn{flex-basis:36px;width:36px}
+}
+#s-live .betpro-match-search{width:100%;max-width:100%;min-width:0;margin:0 0 16px;padding:14px;border:1px solid rgba(0,212,255,.32);border-radius:11px;background:var(--sf)}
+#s-live .betpro-match-search label{display:block;color:var(--tx);font:800 13px var(--hd);margin-bottom:8px}
+#s-live .betpro-match-search-row{display:flex;align-items:center;gap:8px;min-width:0}
+#s-live .betpro-match-search-row input{min-width:0;flex:1 1 0;width:0;height:44px;background:var(--sf2);color:var(--tx);border:1px solid var(--bd2);border-radius:8px;padding:8px 11px;font-size:16px}
+#s-live .betpro-match-search-row button{flex:0 0 auto;min-height:44px;white-space:nowrap}
+#s-live .betpro-match-search-row input:focus-visible,#s-live .betpro-match-search-row button:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+#s-live #betpro-match-search-summary{font-size:11px;line-height:1.55;color:var(--mu);margin-top:8px;overflow-wrap:anywhere}
+#s-live [data-betpro-search-hidden="1"]{display:none!important}
 </style>
 </head>
 <body>
@@ -4348,6 +4392,16 @@ a{color:var(--neon);text-decoration:none}
     <div class="live-pro-tags" aria-label="Fonctions de cette rubrique">
       <span>Matchs en direct</span><span>Prochaines rencontres</span><span>Directions de pari</span>
     </div>
+  </div>
+
+
+  <div class="betpro-match-search" role="search" aria-label="Rechercher une rencontre">
+    <label for="betpro-match-search-input">Rechercher un match en direct ou à venir</label>
+    <div class="betpro-match-search-row">
+      <input id="betpro-match-search-input" type="search" placeholder="Équipe, rencontre, compétition…" autocomplete="off" spellcheck="false" aria-describedby="betpro-match-search-summary">
+      <button id="betpro-match-search-clear" class="btn bs" type="button" aria-label="Effacer la recherche">Effacer</button>
+    </div>
+    <div id="betpro-match-search-summary" role="status" aria-live="polite">Recherche dans les rencontres chargées des deux listes.</div>
   </div>
 
   <!-- PSG : encart indépendant des moteurs d'analyse et des filtres live. -->
@@ -5428,7 +5482,56 @@ a{color:var(--neon);text-decoration:none}
   </div>
 </div>
 <script defer src="./betpro-app.js?v=20261211-voice-lexicon-v323"></script>
-<script defer src="./betpro-match-expert-live.js?v=20261212-live-expert-v1"></script>
+<script defer src="./betpro-match-expert-live.js?v=20261212-live-expert-v2"></script>
+<script>
+
+document.addEventListener('DOMContentLoaded',function(){
+ const input=document.getElementById('betpro-match-search-input'),clear=document.getElementById('betpro-match-search-clear'),summary=document.getElementById('betpro-match-search-summary');
+ if(!input||!clear||!summary)return;
+ const ids=['live-cnt','live-classic-cnt','upcoming-cnt','upcoming-classic-cnt'];
+ const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
+ const aliases=[[/\bparis saint germain\b|\bparis sg\b|\bpsg\b/g,'psg'],[/\bolympique de marseille\b|\bolympique marseille\b|\bom\b/g,'marseille'],[/\bman utd\b|\bman united\b/g,'manchester united'],[/\bman city\b/g,'manchester city'],[/\bbarca\b|\bfc barcelona\b|\bfc barcelone\b|\bbarcelone\b/g,'barcelona'],[/\bvs\b|\bversus\b|\bcontre\b/g,' ']];
+ function canonical(v){let x=normalize(v);for(const [re,sub] of aliases)x=x.replace(re,sub);return x.replace(/\s+/g,' ').trim();}
+ let scheduled=false;
+ function apply(){
+  scheduled=false;
+  const query=canonical(input.value),tokens=query.split(' ').filter(Boolean);
+  const counts={live:0,upcoming:0},totals={live:0,upcoming:0};let excludedByTop=0;
+  for(const id of ids){
+   const container=document.getElementById(id);if(!container)continue;
+   const mode=id.startsWith('live-')?'live':'upcoming',selector=mode==='live'?'.betpro-real-live-grid > .betpro-real-live-card':'.opp-grid > .dir-card';
+   const current=container.style.display!=='none';
+   for(const card of container.querySelectorAll(selector)){
+    const row=card.querySelector('.betpro-live-page-actions[data-live-page-key]');
+    const record=row&&typeof betproLivePageCards!=='undefined'?betproLivePageCards.get(row.dataset.livePageKey):null;
+    const heading=card.querySelector('.betpro-real-live-name,.dir-match')?.textContent||'';
+    const league=card.querySelector('.betpro-real-live-head,.bdg.bsp')?.textContent||'';
+    const hay=canonical([record?.home,record?.away,record?.competition,record?.sport,heading,league].filter(Boolean).join(' '));
+    const match=!tokens.length||tokens.every(t=>hay.includes(t));
+    if(match){if(card.hasAttribute('data-betpro-search-hidden'))card.removeAttribute('data-betpro-search-hidden');}
+    else if(!card.hasAttribute('data-betpro-search-hidden'))card.setAttribute('data-betpro-search-hidden','1');
+    if(current){totals[mode]++;if(match&&!card.hidden)counts[mode]++;else if(match&&card.hidden&&mode==='live')excludedByTop++;}
+   }
+  }
+  let label='Recherche dans les rencontres chargées des deux listes.';
+  if(tokens.length){
+   label='LIVE : '+counts.live+' rencontre(s) · À venir : '+counts.upcoming+' rencontre(s).';
+   if(!totals.live||!totals.upcoming)label+=' Une liste vide ou non chargée ne peut pas être recherchée.';
+   if(excludedByTop)label+=' '+excludedByTop+' résultat(s) masqué(s) par TOP LIVE : désactivez ce filtre pour les afficher.';
+   if(!counts.live&&!counts.upcoming)label+=' Aucun résultat visible pour cette recherche.';
+  }
+  if(summary.textContent!==label)summary.textContent=label;
+ }
+ function queue(){if(!scheduled){scheduled=true;requestAnimationFrame(apply);}}
+ input.addEventListener('input',queue);
+ input.addEventListener('search',queue);
+ clear.addEventListener('click',()=>{input.value='';apply();input.focus();});
+ input.addEventListener('keydown',e=>{if(e.key==='Escape'){input.value='';apply();}});
+ const observer=new MutationObserver(queue);
+ for(const id of ids){const el=document.getElementById(id);if(el)observer.observe(el,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','style']});}
+ apply();
+},{once:true});
+</script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
