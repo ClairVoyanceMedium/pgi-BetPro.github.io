@@ -3949,6 +3949,18 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
 #s-live .betpro-match-search-row input:focus-visible,#s-live .betpro-match-search-row button:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
 #s-live #betpro-match-search-summary{font-size:11px;line-height:1.55;color:var(--mu);margin-top:8px;overflow-wrap:anywhere}
 #s-live [data-betpro-search-hidden="1"]{display:none!important}
+
+/* Écussons PSG et adversaires : tailles stables, sans déformation. */
+.bp-psg-auto-badge{display:inline-flex;position:relative;align-items:center;justify-content:center;width:var(--bp-logo-size,34px);height:var(--bp-logo-size,34px);flex:0 0 var(--bp-logo-size,34px);vertical-align:middle;line-height:1;overflow:hidden}
+#app .bp-psg-auto-badge img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;filter:none}
+#app .bp-psg-auto-badge [hidden]{display:none!important}
+.bp-psg-auto-fallback{display:flex;align-items:center;justify-content:center;width:90%;height:90%;border:1px solid #6c83a5;border-radius:8px;background:#233750;color:#e0e9f8;font:700 9px/1 var(--hd);letter-spacing:.02em}
+#s-live .bp-psg-logo-heading .betpro-fixture-team{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;flex-wrap:wrap;vertical-align:middle}
+#s-chat #betpro-match-expert-status .bp-psg-logo-heading{overflow-wrap:anywhere;line-height:1.75}
+#s-chat #betpro-match-expert-status .bp-psg-logo-heading>.bp-psg-auto-badge{margin:0 6px}
+#s-chat .bp-psg-chat-logo-pair{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:12px 8px;margin:8px 0 12px;border:1px solid rgba(163,230,53,.28);border-radius:9px;min-width:0;text-align:center}
+#s-chat .bp-psg-chat-team{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere;font-weight:750;color:var(--tx)}
+#s-chat .bp-psg-chat-vs{font-size:11px;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -5487,7 +5499,8 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
   </div>
 </div>
 <script defer src="./betpro-app.js?v=20261212-voice-restart-v324"></script>
-<script defer src="./betpro-match-expert-live.js?v=20261212-live-expert-v3"></script>
+<script defer src="./betpro-psg-logos.js?v=20261213-psg-crests-v1"></script>
+<script defer src="./betpro-match-expert-live.js?v=20261213-live-expert-v4"></script>
 <script>
 
 document.addEventListener('DOMContentLoaded',function(){
@@ -5553,7 +5566,7 @@ const seed={season:2026,checked_at:'2026-12-03T15:30:00Z',league:{rank:1,points:
 let pending=false,last=0;
 const el=id=>document.getElementById(id);
 function text(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=value;return n;}
-function team(name,url){const n=text('span','bp-psg-team','');if(url&&/^https:\/\/(?:a\.espncdn\.com|media\.psg\.fr|api\.psg\.fr)\//i.test(url)){const im=document.createElement('img');im.src=url;im.alt='';const isPSG=/^(?:Paris Saint.Germain|Paris SG|PSG)$/i.test(String(name));im.width=isPSG?42:34;im.height=isPSG?42:34;if(isPSG)im.className='bp-psg-club-logo';im.loading='lazy';im.addEventListener('error',()=>im.remove(),{once:true});n.append(im);}n.append(document.createTextNode(String(name||'Adversaire à confirmer')));return n;}
+function team(name,url,m,side){const n=text('span','bp-psg-team','');const isPSG=/^(?:Paris Saint.Germain|Paris SG|PSG)$/i.test(String(name));if(window.BetProPsgLogos){n.append(window.BetProPsgLogos.badge(name,{...m,[side+'_logo']:url},side,isPSG?42:36));}else if(url&&/^https:\/\/(?:a\.espncdn\.com|media\.psg\.fr|api\.psg\.fr)\//i.test(url)){const im=document.createElement('img');im.src=url;im.alt='Logo '+name;im.width=isPSG?42:34;im.height=isPSG?42:34;if(isPSG)im.className='bp-psg-club-logo';im.addEventListener('error',()=>im.remove(),{once:true});n.append(im);}n.append(document.createTextNode(String(name||'Adversaire à confirmer')));return n;}
 function analyzePsgFixture(m){
  if(!validMatch(m)||m.date_only||m.opponent_pending)return;
  const input=el('chat-input'),btn=el('chat-btn');
@@ -5566,11 +5579,12 @@ function analyzePsgFixture(m){
  if(feed)ctx.sport_source=feed.startsWith('soccer/')?feed:'soccer/'+feed;
  if(m.id&&/^\d+$/.test(String(m.id)))ctx.event_id=String(m.id);
  go('chat','expert');
+ window.BetProPsgLogos?.chatFixture(m);
  input.value='Analyse approfondie de '+match+' | '+competition+(stage?' | '+stage:'')+' | Coup d’envoi : '+new Date(m.start).toLocaleString('fr-FR',{timeZone:'Europe/Paris'})+' (heure de Paris). Vérifie cette rencontre et les informations récentes : forme des deux équipes, classement, confrontations, domicile/extérieur, absences, compositions, fatigue, statistiques offensives et défensives, cotes disponibles et actualités. Compare victoire domicile, match nul et victoire extérieur à 90 minutes. Indique le résultat le plus plausible, les arguments pour et contre, et les probabilités uniquement si elles reposent sur des données suffisantes. Pour un match à élimination directe, distingue le résultat à 90 minutes de la qualification éventuelle. Cite les sources réellement consultées, leurs dates, et les limites. Ne présente aucun résultat comme certain.';
  void sendChat(ctx);
 }
 function fixture(id,m,empty){const root=el(id);root.replaceChildren();if(!validMatch(m)){root.append(text('span',empty==='Éliminé / disqualifié'?'bp-psg-eliminated':'',empty));return;}
-const line=text('div','bp-psg-teamline','');line.append(team(m.home,m.home_logo),text('span','bp-psg-versus','VS'),team(m.away,m.away_logo));
+const line=text('div','bp-psg-teamline','');line.append(team(m.home,m.home_logo,m,'home'),text('span','bp-psg-versus','VS'),team(m.away,m.away_logo,m,'away'));
 const dt=new Date(m.start),day=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dt),hour=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(dt);
 const meta=text('div','bp-psg-meta','');meta.append(text('span','bp-psg-day',day),text('strong','bp-psg-time',m.date_only?'À confirmer':hour));const tv=text('div','bp-psg-tv','');tv.append(text('span','bp-psg-tv-label','TV :'),text('span','',m.channel||'diffusion française à confirmer'));meta.append(tv);if(id==='bp-psg-next'&&m.competition)meta.append(text('span','bp-psg-comp',m.competition+(m.round?' · '+m.round:'')));if(m.tv_source)meta.title='Source TV : '+m.tv_source;const action=text('button','btn bs bp-psg-expert','Analyser avec le Chat Expert');action.type='button';action.setAttribute('aria-label','Analyser '+m.home+' contre '+m.away+' avec le Chat Expert');action.addEventListener('click',()=>analyzePsgFixture(m));root.append(line,meta);if(!m.date_only&&!m.opponent_pending)root.append(action);else root.append(text('small','bp-psg-comp','Analyse disponible après confirmation de l’adversaire et de l’horaire.'));}
 
