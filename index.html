@@ -3612,6 +3612,10 @@ a{color:var(--neon);text-decoration:none}
 #s-chat .betpro-tts-play[hidden]{display:none!important}
 #s-chat #tts-stop-btn{min-height:36px;min-width:94px;font-weight:750;border-color:#e2bb65!important}
 #s-chat #tts-stop-btn:disabled{opacity:.42;cursor:default}
+#s-chat .betpro-tts-bottom{gap:8px;flex-wrap:wrap;min-width:0}
+#s-chat #tts-restart-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;max-width:100%;padding:6px 11px;font-size:11px;font-weight:750;line-height:1.35;white-space:normal;color:#e4ffbc;background:rgba(182,255,0,.07);border:1px solid rgba(182,255,0,.48);border-radius:8px;cursor:pointer}
+#s-chat #tts-restart-btn:disabled{opacity:.42;cursor:default}
+#s-chat #tts-restart-btn:focus-visible{outline:2px solid #e3ffc1;outline-offset:3px}
 .betpro-copy-mark{display:inline-block;flex:0 0 18px;vertical-align:middle}
 .copy-btn,#s-live .betpro-live-page-copy{gap:7px}
 @media(max-width:600px){
@@ -4695,6 +4699,7 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
     <div id="chat-mic-status" class="chat-mic-status" role="status" aria-live="polite"></div>
     <div class="betpro-tts-bottom">
       <button class="btn" id="tts-stop-btn" type="button" onclick="ttsTogglePause()" aria-label="Mettre la lecture en pause" aria-pressed="false" disabled style="padding:5px 10px;font-size:11px;background:rgba(255,255,255,.055);color:#f3f6fa;border:1px solid rgba(210,222,234,.38);border-radius:8px">⏸ Pause</button>
+      <button class="btn" id="tts-restart-btn" type="button" onclick="ttsRestartFromBeginning()" aria-label="Relancer la lecture de la réponse depuis le début" disabled><svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.5 6.4"/><path d="M3 4v7h7"/></svg>Reprendre depuis le début</button>
     </div>
   </div>
 </div>
@@ -5481,7 +5486,7 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
     </div>
   </div>
 </div>
-<script defer src="./betpro-app.js?v=20261211-voice-lexicon-v323"></script>
+<script defer src="./betpro-app.js?v=20261212-voice-restart-v324"></script>
 <script defer src="./betpro-match-expert-live.js?v=20261212-live-expert-v3"></script>
 <script>
 
