@@ -2,11 +2,13 @@
 (function(){
 'use strict';
 const psgUrl='https://a.espncdn.com/i/teamlogos/soccer/500/160.png';
+// Direct crest URLs confirmed from the club website and the Wikimedia file page.
+const knownCrests=new Map([['mamelodi sundowns',['https://sundownsfc.co.za/wp-content/uploads/2017/09/Logo-2Stars-2026-128x109.png','https://sundownsfc.co.za/wp-content/uploads/2026/05/web-logo-2026.png']],['como',['https://upload.wikimedia.org/wikipedia/commons/2/2c/Logo_Como_1907_2019.png']]]);
 const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const aliases=new Map([
  ['psg','paris saint germain'],['paris sg','paris saint germain'],['paris saint germain fc','paris saint germain'],
  ['racing club de lens','lens'],['rc lens','lens'],['angers sco','angers'],['sco angers','angers'],
- ['como 1907','como'],['galatasaray sk','galatasaray'],['galatasaray as','galatasaray'],
+ ['como 1907','como'],['calcio como 1907','como'],['calcio como','como'],['como 1907 fc','como'],['mamelodi sundowns fc','mamelodi sundowns'],['mamelodi sundowns f c','mamelodi sundowns'],['galatasaray sk','galatasaray'],['galatasaray as','galatasaray'],
  ['olympique de marseille','marseille'],['olympique marseille','marseille'],['om','marseille'],
  ['olympique lyonnais','lyon'],['ol','lyon'],['toulouse fc','toulouse'],['fc toulouse','toulouse'],
  ['as monaco','monaco'],['as monaco fc','monaco'],['losc lille','lille'],['lille osc','lille'],
@@ -112,8 +114,11 @@ function badge(name,raw={},side='',size=34){
   box.append(img);img.src=url;return true;
  }
  let requested=false;
- async function secondary(){if(requested)return;requested=true;const url=await resolve(name,raw).catch(()=> '');if(url&&!attempted.has(url))display(url);else box.title='Écusson indisponible : '+name;}
- if(!display(sideData(raw,side,name)))void secondary();
+ async function secondary(){const direct=nextKnown();if(direct&&display(direct))return;const provided=sideData(raw,side,name);if(provided&&!attempted.has(provided)&&display(provided))return;if(requested)return;requested=true;const url=await resolve(name,raw).catch(()=> '');if(url&&!attempted.has(url))display(url);else box.title='Écusson indisponible : '+name;}
+ const known=knownCrests.get(canonical(name))||[];
+ function nextKnown(){return known.find(url=>!attempted.has(url));}
+ const primary=nextKnown()||sideData(raw,side,name);
+ if(!display(primary))void secondary();
  return box;
 }
 function decorateHeading(node,home,away,raw={}){
