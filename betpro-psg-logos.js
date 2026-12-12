@@ -106,7 +106,7 @@ function badge(name,raw={},side='',size=34){
  function display(url){
   if(!url||attempted.has(url))return false;
   attempted.add(url);
-  const img=document.createElement('img');img.width=size;img.height=size;img.alt='Logo '+name;img.decoding='async';img.loading='lazy';img.hidden=true;
+  const img=document.createElement('img');img.width=size;img.height=size;img.alt='Logo '+name;img.decoding='async';img.loading='eager';img.hidden=true;
   img.addEventListener('load',()=>{fallback.hidden=true;img.hidden=false;box.title='Écusson de '+name;},{once:true});
   img.addEventListener('error',()=>{img.remove();fallback.hidden=false;box.title='Écusson indisponible : '+name;void secondary();},{once:true});
   box.append(img);img.src=url;return true;
