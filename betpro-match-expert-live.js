@@ -86,7 +86,9 @@ function status(s,snapshot){
   const close=document.createElement('button');close.type='button';close.className='btn bs';close.textContent='Quitter le suivi';close.onclick=end;
   row.append(update,close);box.append(heading,info,row);wrap.before(box);
  }
- box.querySelector('strong').textContent=(snapshot?.mode==='live'||s.liveKey?'MATCH EN DIRECT':'MATCH À VENIR')+' · '+s.home+' contre '+s.away;
+ const title=box.querySelector('strong'),heading=(snapshot?.mode==='live'||s.liveKey?'MATCH EN DIRECT':'MATCH À VENIR')+' · '+s.home+' contre '+s.away;
+ if(title.dataset.bpPsgTitle!==heading){title.textContent=heading;title.dataset.bpPsgTitle=heading;}
+ window.BetProPsgLogos?.decorateHeading(title,s.home,s.away,{...s.raw,competition:s.competition||s.raw?.competition});
  const info=box.querySelector('#betpro-match-expert-info');
  if(!snapshot){info.textContent='Analyse en cours…';return;}
  if(snapshot.mode==='upcoming'){info.textContent='';info.hidden=true;return;}
@@ -244,6 +246,7 @@ betproLivePageAttachActions=function(containerId,items,kind){
   if(!record||record.container!==containerId)continue;
   const card=row.closest(kind==='live'?'.betpro-real-live-card':'.dir-card')||row.parentElement;
   if(!card)continue;
+  window.BetProPsgLogos?.decorateHeading(card.querySelector('.betpro-real-live-name,.dir-match'),record.home,record.away,{...record.raw,competition:record.competition||record.raw?.competition});
   let button=card.querySelector('.betpro-card-expert');
   if(!button){button=document.createElement('button');button.type='button';button.className='btn bs betpro-card-expert';button.style.cssText='display:block;width:100%;margin-top:9px;white-space:normal;line-height:1.4';row.after(button);}
   button.textContent='Chat Expert en direct';
