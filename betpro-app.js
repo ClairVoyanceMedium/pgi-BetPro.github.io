@@ -5898,13 +5898,13 @@ function getCtx(){
  return Object.keys(ctx).length?ctx:null;
 }
 function clearCtx(){['ctx-home','ctx-away','ctx-sh','ctx-sa','ctx-min','ctx-comp','ctx-total-line'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const sport=document.getElementById('ctx-sport');if(sport)sport.value='auto';betproPoissonSportChanged();const results=document.getElementById('live-model-res');if(results)results.innerHTML='';betproPoissonLastAnalysis=null;}
-function clearChat(){chatHistory=[];BETPRO_CHAT_LAST_RESEARCH=null;ttsStop(true);TTS.messages.clear();document.getElementById('chat-wrap').innerHTML='<div class="msg bot"><div class="msg-ico msg-ico-bp">'+BETPRO_CHAT_BOT_ICON+'</div><div><div class="msg-bub">Conversation effacée.</div></div></div>';}
+function clearChat(){chatHistory=[];BETPRO_CHAT_LAST_RESEARCH=null;ttsStop(true);TTS.lastReplay=null;TTS.messages.clear();document.getElementById('chat-wrap').innerHTML='<div class="msg bot"><div class="msg-ico msg-ico-bp">'+BETPRO_CHAT_BOT_ICON+'</div><div><div class="msg-bub">Conversation effacée.</div></div></div>';ttsPlayLabel(false);}
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}}
 function sendQuick(q){document.getElementById('chat-input').value=q;sendChat();}
 
 
 const BETPRO_CHAT_BOT_ICON='<img class="betpro-chat-bp-image" src="./betpro-icon-192.png" width="34" height="34" alt="BP" loading="lazy" decoding="async">';
-const TTS={enabled:false,speed:0.85,volume:1,voiceIdx:-1,utterance:null,msgId:0,token:0,chunks:[],i:0,replay:null,voices:[],initDone:false,hasStarted:false,messages:new Map(),startupTimer:null,chunkTimer:null,nextTimer:null,retried:false,voiceKey:'',paused:false};
+const TTS={enabled:false,speed:0.85,volume:1,voiceIdx:-1,utterance:null,msgId:0,token:0,chunks:[],i:0,replay:null,voices:[],initDone:false,hasStarted:false,messages:new Map(),startupTimer:null,chunkTimer:null,nextTimer:null,retried:false,voiceKey:'',paused:false,lastReplay:null};
 const CHAT_MIC={recognition:null,active:false,base:'',error:null};
 /* Offline French TTS fallback: meSpeak.js (Norbert Landsteiner, GPLv3).
    Source and license: https://github.com/btopro/mespeak
@@ -6278,6 +6278,23 @@ function ttsClearTimers(){
   if(TTS[k]!=null){clearTimeout(TTS[k]);TTS[k]=null;}
  }
 }
+function ttsRestartTarget(){
+ const wrap=document.getElementById('chat-wrap');if(!wrap)return null;
+ const ids=[TTS.replay,TTS.lastReplay];
+ const last=Array.from(wrap.querySelectorAll('.msg.bot .betpro-tts-play')).at(-1);if(last)ids.push(last.id);
+ for(const id of ids){
+  const match=String(id||'').match(/^tts-r-(\d+)$/);if(!match)continue;
+  const node=document.getElementById('tts-msg-'+match[1]);if(!node||!wrap.contains(node))continue;
+  const text=TTS.messages.get(Number(match[1]))||betproVoiceBrief(node.textContent||'');
+  if(text&&String(text).trim())return{id,text};
+ }
+ return null;
+}
+function ttsRestartFromBeginning(){
+ const target=ttsRestartTarget();if(!target)return;
+ // ttsSpeak annule proprement l'ancien flux et repart au premier segment, même en pause.
+ ttsSpeak(target.text,target.id,false);
+}
 function ttsPlayLabel(active){
  const el=TTS.replay?document.getElementById(TTS.replay):null;
  if(el){
@@ -6298,6 +6315,7 @@ function ttsPlayLabel(active){
   pauseBtn.disabled=!active;
   if(!active)pauseBtn.textContent='Pause';
  }
+ const restart=document.getElementById('tts-restart-btn');if(restart)restart.disabled=!ttsRestartTarget();
 }
 function ttsTogglePause(){
  if(!TTS.chunks.length)return;
@@ -6349,7 +6367,7 @@ function ttsSpeak(text,replayId,automatic=false){
  ttsUnlockWebAudio();
  const synth=ttsSupported()?window.speechSynthesis:null;
  ttsStop(true);
- const token=++TTS.token;TTS.chunks=chunks;TTS.i=0;TTS.retried=false;TTS.replay=replayId||null;TTS.paused=false;
+ const token=++TTS.token;TTS.chunks=chunks;TTS.i=0;TTS.retried=false;TTS.replay=replayId||null;TTS.lastReplay=TTS.replay||TTS.lastReplay;TTS.paused=false;
  ttsPlayLabel(true);
  const stop=document.getElementById('tts-stop-btn');if(stop)stop.style.display='';
  ttsStatus(automatic?'Préparation de la lecture automatique…':'Lecture en préparation…');
@@ -6518,6 +6536,7 @@ function appendMsg(role,msgContent,meta,voiceSummary){
   const replayHtml=role==='bot'?`<div class="betpro-tts-controls"><button type="button" class="betpro-tts-play" id="tts-r-${msgId}" aria-pressed="false" aria-label="Écouter cette réponse" onclick="ttsReplay(${msgId})">▶ Écouter</button></div>`:'';
   div.innerHTML=`<div class="msg-ico ${role==='bot'?'msg-ico-bp':''}">${ico}</div><div style="flex:1;min-width:0">${replayHtml}<div class="msg-bub" id="tts-msg-${msgId}" >${formatted}</div>${meta?`<div class="chat-meta">${esc(meta)}</div>`:''}</div>`;
   wrap.appendChild(div);betproChatPositionMessage(div);
+  if(role==='bot'){const restart=document.getElementById('tts-restart-btn');if(restart)restart.disabled=!ttsRestartTarget();}
   if(role==='bot'&&TTS.enabled&&spoken){ttsSpeak(spoken,'tts-r-'+msgId,true);}
 }
 
