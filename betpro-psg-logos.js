@@ -1,0 +1,143 @@
+/* BetPro - écussons PSG et adversaires, résolution par identité exacte et sources sportives. */
+(function(){
+'use strict';
+const psgUrl='https://a.espncdn.com/i/teamlogos/soccer/500/160.png';
+const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const aliases=new Map([
+ ['psg','paris saint germain'],['paris sg','paris saint germain'],['paris saint germain fc','paris saint germain'],
+ ['racing club de lens','lens'],['rc lens','lens'],['angers sco','angers'],['sco angers','angers'],
+ ['como 1907','como'],['galatasaray sk','galatasaray'],['galatasaray as','galatasaray'],
+ ['olympique de marseille','marseille'],['olympique marseille','marseille'],['om','marseille'],
+ ['olympique lyonnais','lyon'],['ol','lyon'],['toulouse fc','toulouse'],['fc toulouse','toulouse'],
+ ['as monaco','monaco'],['as monaco fc','monaco'],['losc lille','lille'],['lille osc','lille'],
+ ['stade rennais','rennes'],['stade rennais fc','rennes'],['ogc nice','nice'],['fc nantes','nantes'],
+ ['stade brestois 29','brest'],['stade brestois','brest'],['rc strasbourg alsace','strasbourg'],['racing strasbourg','strasbourg'],
+ ['paris fc','paris fc'],['fc paris','paris fc'],['saint pierre milizac fc','saint pierre milizac'],
+ ['aston villa fc','aston villa'],['fc barcelona','barcelona'],['fc barcelone','barcelona'],['barcelone','barcelona'],
+ ['bayern munchen','bayern munich'],['fc bayern munchen','bayern munich'],['bayern munich','bayern munich']
+]);
+const canonical=v=>{const n=normalize(v);return aliases.get(n)||n;};
+const isPSG=v=>canonical(v)==='paris saint germain';
+const pair=(h,a)=>!!h&&!!a&&(isPSG(h)!==isPSG(a));
+const validUrl=v=>{
+ try{const u=new URL(String(v||''));return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['a.espncdn.com','media.espn.com','media.espncdn.com','media.api-sports.io','media.psg.fr','api.psg.fr','www.psg.fr'].includes(u.hostname)?u.href:'';}catch(_){return '';}
+};
+const espnUrl=id=>/^\d{1,12}$/.test(String(id||''))?'https://a.espncdn.com/i/teamlogos/soccer/500/'+id+'.png':'';
+const afUrl=id=>/^\d{1,12}$/.test(String(id||''))?'https://media.api-sports.io/football/teams/'+id+'.png':'';
+const cache=new Map(),fetches=new Map();
+const ttl=24*3600000;
+const leagues=(raw={})=>{
+ const all=[raw.feed,raw.espn_feed,raw.sport_source,raw.competition,raw.sport,raw._sport,raw.sport_title].filter(Boolean).map(String);
+ const out=[];
+ for(const a of all){
+  const n=normalize(a),v=a.replace(/^soccer\//,'').toLowerCase();
+  if(/^(?:[a-z]{3}\.\d+|uefa\.champions|fra\.coupe_de_france|fifa\.club\.world\.cup|fifa\.intercontinental_cup)$/.test(v))out.push(v);
+  if(/ligue 1|france ligue one|soccer france ligue one|soccer france ligue 1/.test(n))out.push('fra.1');
+  if(/champions league|ligue des champions|uefa champions/.test(n))out.push('uefa.champions');
+  if(/coupe de france|french cup|france cup/.test(n))out.push('fra.coupe_de_france');
+  if(/intercontinental/.test(n))out.push('fifa.intercontinental_cup');
+  if(/club world cup|coupe du monde des clubs/.test(n))out.push('fifa.club.world.cup');
+ }
+ return [...new Set([...out,'fra.1','uefa.champions'])].slice(0,4);
+};
+async function getJSON(url){
+ const old=fetches.get(url);if(old&&Date.now()-old.at<(old.failed?300000:ttl))return old.promise;
+ const entry={at:Date.now(),failed:false,promise:null};entry.promise=(async()=>{
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500);
+  try{const res=await fetch(url,{signal:ctrl.signal,credentials:'omit',headers:{Accept:'application/json'}});if(!res.ok)throw Error('HTTP '+res.status);return await res.json();}
+  catch(_){entry.failed=true;return null;}finally{clearTimeout(timer);}
+ })();fetches.set(url,entry);return entry.promise;
+}
+function teamEntry(t){
+ if(!t||typeof t!=='object')return null;
+ const names=[t.displayName,t.shortDisplayName,t.name,t.location,t.abbreviation].filter(Boolean).map(canonical);
+ const url=validUrl(t.logo)||validUrl(t.logos?.find(x=>validUrl(x?.href))?.href)||espnUrl(t.id);
+ return url&&names.length?{names,url}:null;
+}
+function uniqueLogo(entries,name){
+ const n=canonical(name),matches=[...new Set(entries.filter(x=>x?.names.includes(n)).map(x=>x.url))];
+ return matches.length===1?matches[0]:'';
+}
+function scheduleEntries(d){
+ const result=[];
+ for(const e of (Array.isArray(d?.events)?d.events:[])){
+  for(const c of (Array.isArray(e.competitions)?e.competitions:[])){
+   const teams=(c.competitors||[]).map(x=>teamEntry(x.team)).filter(Boolean);
+   if(teams.some(t=>t.names.includes('paris saint germain')))result.push(...teams);
+  }
+ }
+ return result;
+}
+async function resolve(name,raw={}){
+ if(isPSG(name))return psgUrl;
+ if(!name||/confirmer|inconnu|tbd|winner|vainqueur/i.test(String(name)))return '';
+ const n=canonical(name),ls=leagues(raw),k=n+'|'+ls.join(',');
+ const old=cache.get(k);if(old&&Date.now()-old.at<(old.url?ttl:300000))return old.url;
+ const base='https://site.api.espn.com/apis/site/v2/sports/soccer/';
+ // Le calendrier du PSG est prioritaire : correspondance exacte du nom de l'adversaire.
+ for(const league of ls){
+  const d=await getJSON(base+league+'/teams/160/schedule');
+  const url=uniqueLogo(scheduleEntries(d),name);
+  if(url){cache.set(k,{at:Date.now(),url});return url;}
+ }
+ // Si la rencontre n'est pas encore dans le calendrier ESPN, utiliser le catalogue des clubs.
+ for(const league of ls){
+  const d=await getJSON(base+league+'/teams?limit=200');
+  const list=(d?.sports||[]).flatMap(s=>(s.leagues||[]).flatMap(l=>(l.teams||[]).map(x=>teamEntry(x.team||x))));
+  const url=uniqueLogo(list,name);
+  if(url){cache.set(k,{at:Date.now(),url});return url;}
+ }
+ cache.set(k,{at:Date.now(),url:''});return '';
+}
+function sideData(raw,side,name){
+ const t=raw?.[side+'_team']&&typeof raw[side+'_team']==='object'?raw[side+'_team']:raw?.[side]&&typeof raw[side]==='object'?raw[side]:null;
+ const url=validUrl(raw?.[side+'_logo'])||validUrl(raw?.[side+'_logo_url'])||validUrl(t?.logo)||validUrl(t?.logos?.[0]?.href);
+ const src=String(raw?.source||'').toLowerCase(),id=raw?.[side+'_id']??raw?.[side+'_team_id']??t?.id;
+ return isPSG(name)?psgUrl:url||(src==='espn'?espnUrl(id):src==='api-football'?afUrl(id):'');
+}
+function initials(name){
+ const n=String(name||'').trim();if(!n||/confirmer|inconnu|tbd|winner|vainqueur/i.test(n))return '?';
+ const parts=n.split(/[\s-]+/).filter(Boolean);return (parts.length>1?parts.slice(0,3).map(x=>x[0]).join(''):parts[0].slice(0,3)).toUpperCase();
+}
+function badge(name,raw={},side='',size=34){
+ const box=document.createElement('span');box.className='bp-psg-auto-badge';box.style.setProperty('--bp-logo-size',size+'px');box.title='Écusson de '+name;
+ const fallback=document.createElement('span');fallback.className='bp-psg-auto-fallback';fallback.textContent=initials(name);fallback.setAttribute('aria-label','Écusson non disponible : '+name);box.append(fallback);
+ const attempted=new Set();
+ function display(url){
+  if(!url||attempted.has(url))return false;
+  attempted.add(url);
+  const img=document.createElement('img');img.width=size;img.height=size;img.alt='Logo '+name;img.decoding='async';img.loading='lazy';img.hidden=true;
+  img.addEventListener('load',()=>{fallback.hidden=true;img.hidden=false;box.title='Écusson de '+name;},{once:true});
+  img.addEventListener('error',()=>{img.remove();fallback.hidden=false;box.title='Écusson indisponible : '+name;void secondary();},{once:true});
+  box.append(img);img.src=url;return true;
+ }
+ let requested=false;
+ async function secondary(){if(requested)return;requested=true;const url=await resolve(name,raw).catch(()=> '');if(url&&!attempted.has(url))display(url);else box.title='Écusson indisponible : '+name;}
+ if(!display(sideData(raw,side,name)))void secondary();
+ return box;
+}
+function decorateHeading(node,home,away,raw={}){
+ if(!node||!pair(home,away))return;
+ const mark=canonical(home)+'|'+canonical(away);
+ if(node.dataset.bpPsgLogoPair===mark&&node.querySelectorAll('.bp-psg-auto-badge').length===2)return;
+ node.querySelectorAll('.bp-psg-auto-badge').forEach(x=>x.remove());
+ const h=node.querySelector('.betpro-fixture-home'),a=node.querySelector('.betpro-fixture-away');
+ const homeBadge=badge(home,raw,'home',26),awayBadge=badge(away,raw,'away',26);
+ if(h&&a){h.prepend(homeBadge);a.prepend(awayBadge);}else{node.prepend(homeBadge);node.append(awayBadge);}
+ node.dataset.bpPsgLogoPair=mark;node.classList.add('bp-psg-logo-heading');
+}
+function clearChatLogo(){document.getElementById('bp-psg-chat-logo-pair')?.remove();}
+function chatFixture(raw){
+ clearChatLogo();if(!pair(raw?.home,raw?.away))return;
+ const wrap=document.getElementById('chat-wrap');if(!wrap)return;
+ const row=document.createElement('div');row.id='bp-psg-chat-logo-pair';row.className='bp-psg-chat-logo-pair';
+ for(const side of ['home','away']){
+  if(side==='away'){const vs=document.createElement('span');vs.textContent='contre';vs.className='bp-psg-chat-vs';row.append(vs);}
+  const team=document.createElement('span');team.className='bp-psg-chat-team';team.append(badge(raw[side],raw,side,38),document.createTextNode(raw[side]));row.append(team);
+ }
+ wrap.before(row);
+}
+window.BetProPsgLogos={badge,decorateHeading,chatFixture,clearChatLogo,isPSG,pair};
+if(typeof go==='function'){const original=go;go=function(...args){clearChatLogo();return original.apply(this,args);};}
+if(typeof clearChat==='function'){const original=clearChat;clearChat=function(...args){clearChatLogo();return original.apply(this,args);};}
+})();
