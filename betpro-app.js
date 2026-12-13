@@ -4713,7 +4713,7 @@ function betproLivePageRecord(m,kind){
  const home=String(kind==='live'?m.home:kind==='benter'?m.home_team:m.home_name||m.home||'').trim();
  const away=String(kind==='live'?m.away:kind==='benter'?m.away_team:m.away_name||m.away||'').trim();
  const rawSport=String(m.sport||m._sport||'');
- const startTime=String(m.start_time||m.commence_time||m.event_start_at||'');
+ const startTime=String(betproPoissonStartValue(m)||m.start_time||m.commence_time||m.event_start_at||m.start||m.date||'');
  return {kind,raw:m,home,away,sport:rawSport,startTime,
   competition:String(m.competition||m.sport_title||m.sport_label||'')};
 }
@@ -6714,13 +6714,51 @@ function betproExpertContextFromResearch(research){
 
 
 const BETPRO_EXPERT_CARD_INSTRUCTIONS='Recherche approfondie et récente : vérifie la date, la compétition, les données officielles, les blessures, forfaits et suspensions, les compositions confirmées ou probables, les dix derniers matchs lorsque les sources le permettent (résultats en toutes lettres, dates et adversaires, du plus ancien au plus récent, dernier résultat à droite et clairement identifié si vérifiable), le classement, confrontations, domicile/extérieur, fatigue, calendrier, conditions et statistiques spécifiques au sport. Pour une course hippique : partants, non-partants, forme hippique (places et incidents explicites, du plus ancien au plus récent, dernière course à droite et clairement identifiée si vérifiable), jockey/driver, entraîneur, équipement, piste, terrain, corde, distance, poids et cotes; privilégie PMU/France Galop/LeTROT ou HKJC selon le lieu. Recherche aussi les discussions publiques récentes pertinentes (Reddit, forums spécialisés et communautés de supporters); cite le fil exact, son URL et sa date, sépare témoignages et rumeurs des faits confirmés. Ne déclare pas de forum consulté si inaccessible. Recoupe toute affirmation importante avec une source officielle ou plusieurs sources indépendantes; indique clairement les éléments indisponibles. Vérifie les cotes et leur date, distingue probabilités de marché, estimations indépendantes et scores de confiance. Analyse les arguments favorables et défavorables, les risques et les outsiders crédibles; conclus par une direction prudente ou une abstention si les preuves sont insuffisantes. Pas de pourcentage inventé ni de gain garanti. Cite les liens et dates des sources réellement consultées.';
+// Conserver la véritable identité de la carte, sans confondre les identifiants des fournisseurs.
+function betproExpertFixtureFeed(raw,competition,sport){
+ const r=raw||{},label=betproExpertNorm([competition,r.competition,r.sport_title,r.league].filter(Boolean).join(' '));
+ const compRules=[
+ [/intercontinental/,'soccer/fifa.intercontinental_cup'],[/coupe du monde des clubs|club world cup/,'soccer/fifa.club.world.cup'],
+ [/ligue des champions|champions league|uefa champs league/,'soccer/uefa.champions'],
+ [/ligue europa|europa league/,'soccer/uefa.europa'],[/ligue conference|conference league/,'soccer/uefa.conference'],
+ [/coupe de france|french cup/,'soccer/fra.coupe_de_france'],[/ligue 2|ligue two/,'soccer/fra.2'],[/ligue 1|ligue one/,'soccer/fra.1'],
+ [/premier league/,'soccer/eng.1'],[/championship/,'soccer/eng.2'],[/serie a|italy serie a/,'soccer/ita.1'],
+ [/bundesliga/,'soccer/ger.1'],[/la liga|primera division|spain la liga/,'soccer/esp.1'],
+ [/eredivisie/,'soccer/ned.1'],[/primeira liga/,'soccer/por.1'],[/super lig/,'soccer/tur.1']
+ ];
+ const candidates=[r.espn_feed,r.feed,r.sport_source,r.sport_key,r._sport,r.sport,sport].filter(Boolean).map(x=>String(x).trim().toLowerCase());
+ const exact=candidates.find(v=>/^(?:soccer|basketball|football|hockey|baseball|tennis|mma|rugby|rugby-league)\/[a-z0-9._-]+$/.test(v)&&!v.endsWith('/all'));
+ const discipline=betproPoissonFixtureSport(sport||r.sport||r._sport);
+ if(discipline==='football'||candidates.some(v=>v.startsWith('soccer'))){
+  const found=compRules.find(([re])=>re.test(label));if(found)return found[1];
+ }
+ if(exact)return exact;
+ const bare=candidates.find(v=>/^(?:[a-z]{3}\.\d+|uefa\.[a-z._-]+|fra\.coupe_de_france|fifa\.[a-z._-]+)$/.test(v));
+ if(bare)return 'soccer/'+bare;
+ return candidates.find(v=>/^(?:soccer|basketball|americanfootball|icehockey|baseball|tennis|rugby|mma)_/.test(v))||candidates[0]||'';
+}
+function betproExpertFixtureContext(context){
+ const c={...(context||{})};
+ if(!c.home||!c.away)return c;
+ c.sport_source=betproExpertFixtureFeed(c,c.competition,c.sport);
+ c.selected_fixture=true;
+ const start=Date.parse(c.start_time||'');if(Number.isFinite(start))c.start_time=new Date(start).toISOString();
+ return c;
+}
+function betproExpertFixturePrompt(question,ctx){
+ if(!ctx?.selected_fixture)return question;
+ const when=ctx.start_time&&Number.isFinite(Date.parse(ctx.start_time))?betproExpertDateParis(ctx.start_time)+' (heure de Paris)':'horaire non communiqué';
+ const live=ctx.live_snapshot?.mode==='live'?' Score LIVE relevé : '+ctx.live_snapshot.score.home+' à '+ctx.live_snapshot.score.away+'.':'';
+ return 'Rencontre sélectionnée : '+ctx.home+' contre '+ctx.away+'. '+(ctx.competition?'Compétition : '+ctx.competition+'. ':'')+'Date : '+when+'.'+live+' Cette fiche provient du calendrier ou du flux sportif affiché, pas d’une supposition de l’utilisateur. Recherche exactement ces deux adversaires, cette compétition et cette date, y compris les variantes de noms. Un calendrier incomplet, une base inaccessible ou une absence de résultat ne prouve pas que le match n’existe pas. Si la confirmation externe manque, indique que le match est affiché dans le calendrier BetPro mais non corroboré indépendamment, puis analyse les faits récents disponibles sur les deux équipes sans inventer de données. Ne substitue jamais une autre rencontre. Question : '+question;
+}
+
 function betproExpertCardData(raw,origin,extra={}){
  const r=raw||{},x={origin,...extra};
  x.home=x.home||r.home_team||r.home_name||r.home||'';x.away=x.away||r.away_team||r.away_name||r.away||'';
  x.sport=x.sport||r.sport_key||r._sport||r.sport||'';x.competition=x.competition||r.competition||r.sport_title||r.league||'';
- x.sport_source=r.sport_source||r.espn_feed||r.feed||r.sport_key||r._sport||r.sport||'';
- x.event_id=String(r.source==='espn'?(r.fixture_id||r.event_id||r.id||''):(r.espn_id||r.espn_event_id||r.id||''));
- x.date=x.date||r.start_time||r.startTime||r.start_at||r.event_start_at||r.commence_time||r.kickoff||r.race_time||r.start||r.time||'';
+ x.sport_source=betproExpertFixtureFeed(r,x.competition,x.sport);
+ x.event_id=String(r.source==='espn'?(r.fixture_id||r.event_id||r.id||''):(r.espn_id||r.espn_event_id||''));
+ x.date=x.date||betproPoissonStartValue(r)||r.start_time||r.startTime||r.start_at||r.event_start_at||r.commence_time||r.kickoff||r.race_time||r.start||r.time||'';
  x.match=x.match||r.match||'';x.selection=x.selection||r.selection||'';x.odds=x.odds??r.odds;
  if(r.score&&typeof r.score==='object'){x.score_home=r.score.home;x.score_away=r.score.away;}
  if(typeof r.score==='string')x.score=r.score;
@@ -6799,9 +6837,11 @@ async function sendChat(cardContext){
  wrap.appendChild(typing);betproChatPositionMessage(typing);
  if(cardContext?.card_research)betproFocusExpertConversation();
  try{
-  const ctx=cardContext&&typeof cardContext==='object'?cardContext:(betproChatFixtureContext?{...betproChatFixtureContext,card_research:false}:(getCtx()||{}));
+  const ctx=cardContext&&typeof cardContext==='object'?betproExpertFixtureContext(cardContext):(betproChatFixtureContext?betproExpertFixtureContext({...betproChatFixtureContext,card_research:true}):(getCtx()||{}));
   const controller=new AbortController();betproChatController=controller;
-  const d=await api('/api/chat','POST',{messages:newCard?[{role:'user',content:q}]:chatHistory.slice(-10),context:ctx,research_mode:'deep',require_fresh_data:true,include_forums:true,voice_brief:true},{timeoutMs:90000,noCache:true,signal:controller.signal});
+  const requestMessages=newCard?[{role:'user',content:q}]:chatHistory.slice(-10);
+  if(ctx.selected_fixture)requestMessages[requestMessages.length-1]={role:'user',content:betproExpertFixturePrompt(q,ctx)};
+  const d=await api('/api/chat','POST',{messages:requestMessages,context:ctx,research_mode:'deep',require_fresh_data:true,include_forums:true,voice_brief:true},{timeoutMs:90000,noCache:true,signal:controller.signal});
   if(session!==betproChatSession)return;
   if(d?.ok===false||!String(d?.response||'').trim())throw Error(d?.error||'Aucune réponse retournée par le serveur');
   typing.remove();
