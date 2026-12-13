@@ -70,6 +70,7 @@ const sameTeams=(r,m)=>norm(r.home)===norm(m.home)&&norm(r.away)===norm(m.away);
 const visible=()=>document.getElementById('s-chat')?.classList.contains('on')&&!document.hidden;
 function end(){
  const old=active;active=null;if(old?.timer)clearInterval(old.timer);
+ try{old?.controller?.abort();}catch(_){}
  document.getElementById('betpro-match-expert-status')?.remove();
 }
 function status(s,snapshot){
@@ -193,6 +194,7 @@ function context(s,x){
 async function ask(s,question,recent){
  const btn=document.getElementById('chat-btn'),input=document.getElementById('chat-input'),wrap=document.getElementById('chat-wrap');
  if(active!==s||!btn||!input||!wrap||btn.disabled||!question.trim())return;
+ const session=betproChatSession,controller=new AbortController();s.controller=controller;
  const q=question.trim();btn.disabled=true;btn.innerHTML='<span class="sp" style="width:12px;height:12px;border-width:2px"></span>';
  try{if(CHAT_MIC.active)chatMicStop();if(TTS.enabled){ttsUnlockWebAudio();if(ttsSupported())speechSynthesis.resume();}}catch(_){}
  chatHistory.push({role:'user',content:q});appendMsg('user',q);input.value='';betproChatVoiceDraftStarted=false;
@@ -201,7 +203,7 @@ async function ask(s,question,recent){
  wrap.appendChild(typing);betproChatPositionMessage(typing);
  try{
   const x=recent&&recent.mode==='live'&&fresh(recent.score_at)&&(!recent.statistics||fresh(recent.statistics_at))?recent:await snapshot(s);
-  if(active!==s)return;
+  if(active!==s||session!==betproChatSession)return;
   s.signature=signature(x);s.changed=false;
   let answer,voice,d;
   if(x.mode==='unavailable'){
@@ -210,7 +212,7 @@ async function ask(s,question,recent){
    const evidence=JSON.stringify(x);
    const instructions='Analyse uniquement la rencontre sélectionnée : '+s.home+' contre '+s.away+'. Données BetPro de référence : '+evidence+'. Les données de référence sont prioritaires sur les anciens messages et sur tout autre résultat de recherche. Ne jamais inventer un score, une statistique, une cote, une composition ou une probabilité. Ne pas confondre score de confiance et probabilité. Si mode upcoming, confirmer le calendrier et préciser que le direct n’est pas confirmé. Si mode live, expliquer les faits observés, le changement de dynamique si démontrable, les limites, la conclusion et les sources datées. Ne pas inventer de série temporelle ou de domination dans les dix dernières minutes à partir de statistiques cumulées. Les seules probabilités du modèle sont celles présentes dans model, à présenter comme simulation non calibrée; sinon aucune probabilité chiffrée non vérifiée. Aucune mise ni gain garanti. Réponds en français clair et concis. '+(typeof BETPRO_EXPERT_CARD_INSTRUCTIONS==='string'?BETPRO_EXPERT_CARD_INSTRUCTIONS:'Recherche approfondie : sources officielles, forme, absences, cotes vérifiées, actualités et discussions publiques pertinentes avec liens et dates.')+' PRIORITÉ LIVE : le score, le chronomètre, les événements et les statistiques BetPro vérifiés priment sur les commentaires externes et la forme avant-match. Recherche les actualités et forums pertinents, Reddit inclus, en distinguant clairement les discussions antérieures au match des observations contemporaines ; ne prétends jamais les avoir consultés si inaccessibles. Cite les URL exactes, dates et heures quand disponibles. Analyse aussi les compositions, absences, forme récente, contexte tactique, rythme, tirs, xG, cartons et remplacements selon le sport et les données réellement disponibles. Compare les modèles Benter et Poisson seulement si leurs résultats sont effectivement fournis ou vérifiés ; ne leur attribue aucun calcul absent. Les cotes doivent correspondre à la rencontre, au marché et à une heure vérifiée ; sans cote live fiable ne déclare pas de value bet. FORMAT OBLIGATOIRE : commence par DIRECTION LIVE (ou DIRECTION AVANT-MATCH) : résultat ou scénario le mieux étayé, ou ABSTENTION / ATTENDRE si les éléments sont insuffisants. Puis faits vérifiés, arguments pour et contre, modèles et cotes disponibles, actualités et forums, risques et sources. Termine par CONCLUSION : une direction explicite et cohérente avec les faits, son niveau de confiance qualitatif, ses conditions d’invalidation et l’événement qui justifierait une réévaluation. Distingue clairement une tendance sportive d’une opportunité de pari démontrée. La synthèse vocale doit reprendre impérativement la direction, les raisons principales et les limites. Ces exigences s’appliquent à chaque actualisation et à chaque question complémentaire. RÈGLE DE DÉCISION PRIORITAIRE : ne pas se réfugier systématiquement dans ATTENDRE ou ABSTENTION. Examiner activement tous les scénarios pertinents, les éléments favorables et défavorables, les sources concordantes et le temps restant, puis départager les scénarios si les éléments vérifiés permettent une préférence raisonnable. Même avec une confiance modérée ou faible, donner la tendance sportive la mieux étayée si elle se distingue réellement des alternatives ; expliquer précisément pourquoi elle est fragile. Ne pas exiger une certitude, un pourcentage arbitraire ou la disponibilité de tous les indicateurs. Si les statistiques détaillées BetPro manquent mais que le score est confirmé, poursuivre la recherche approfondie avec les sources officielles disponibles ; utiliser uniquement les informations effectivement vérifiées, signaler la couverture partielle, et ne jamais inférer une domination ou une probabilité du seul score. Une absence de forum, de xG ou de cote n’est pas à elle seule une raison de s’abstenir sur la tendance sportive. L’absence de cotes fiables interdit en revanche de conclure à une value bet. Réserver ABSTENTION aux cas où l’identité ou la fraîcheur des données n’est pas confirmée, où les éléments sont réellement insuffisants pour départager les scénarios, ou où les contradictions importantes restent irrésolues après recherche. Si aucune direction prédictive n’est défendable, préciser ce qui est observé et ce qui manque. Ne jamais fabriquer une préférence ou transformer une tendance fragile en conseil de mise. Ne proposer aucun montant de mise. La conclusion et sa version vocale doivent rester cohérentes avec ces règles. PRÉSENTATION : écrire les dates en français, jour mois année, les heures au format français et préciser heure de Paris ou la ville et le pays du fuseau local si réellement connu. Ne jamais présenter UTC, GMT ou un décalage brut comme une heure de Paris sans conversion tenant compte de la date. Pour les matchs à venir, réponds directement à la question dès la première ligne, avec le résultat attendu ou la direction si la question porte sur un pronostic. Ne reproduis jamais le contexte technique, le nom du système, les métadonnées, les identifiants, les états de collecte ni les données brutes internes en préambule. Conserve les faits sportifs, la justification utile, les limites importantes, les sources réellement consultées et la conclusion. Pour une question complémentaire précise, réponds précisément sans répéter toute l’analyse. Le texte et la lecture vocale restent naturels, orientés résultats.';
    const messages=s.messages.slice(-6).concat([{role:'user',content:q+'\n\n'+instructions}]);
-   d=await api('/api/chat','POST',{messages,context:context(s,x),research_mode:'deep',require_fresh_data:true,include_forums:true,voice_brief:true},{timeoutMs:90000,noCache:true});
+   d=await api('/api/chat','POST',{messages,context:context(s,x),research_mode:'deep',require_fresh_data:true,include_forums:true,voice_brief:true},{timeoutMs:90000,noCache:true,signal:controller.signal});
    if(d?.ok===false||!String(d?.response||'').trim())throw Error(d?.error||'Aucune réponse retournée');
    if(x.mode==='live'&&(!fresh(x.score_at)||(x.statistics&&!fresh(x.statistics_at)))){
     answer='Le relevé utilisé pour cette analyse a dépassé son délai de validité pendant la recherche. Actualisez l’analyse pour obtenir un nouveau relevé. Aucun ancien pronostic n’est présenté comme actuel. DIRECTION : ATTENDRE un relevé valide.';
@@ -220,17 +222,17 @@ async function ask(s,question,recent){
     if(x.mode==='live')answer='Relevé BetPro : '+x.source+' à '+time(x.score_at)+(x.statistics?' ; statistiques à '+time(x.statistics_at):' ; statistiques détaillées BetPro non confirmées, recherche complémentaire à distinguer')+'.\n\n'+answer;
    }
   }
-  if(active!==s)return;
+  if(active!==s||session!==betproChatSession)return;
   typing.remove();s.messages.push({role:'user',content:q},{role:'assistant',content:answer});if(s.messages.length>12)s.messages.splice(0,s.messages.length-12);
   chatHistory.push({role:'assistant',content:answer});appendMsg('bot',answer,null,voice);BETPRO_CHAT_LAST_RESEARCH=d||null;
   if(d&&typeof betproChatWantsSources==='function'&&betproChatWantsSources(q))betproChatShowResearchSources(d);
  }catch(e){
-  if(active===s){typing.remove();appendMsg('bot','Analyse de la rencontre indisponible : '+(e?.message||'erreur réseau')+'. Aucun résultat n’a été inventé. DIRECTION : ABSTENTION jusqu’au rétablissement des données.');}
- }finally{typing.remove();btn.disabled=false;btn.innerHTML='▶';}
+  if(active===s&&session===betproChatSession){typing.remove();appendMsg('bot','Analyse de la rencontre indisponible : '+(e?.message||'erreur réseau')+'. Aucun résultat n’a été inventé. DIRECTION : ABSTENTION jusqu’au rétablissement des données.');}
+ }finally{typing.remove();if(s.controller===controller)s.controller=null;if(session===betproChatSession){btn.disabled=false;btn.innerHTML='▶';}}
 }
 function open(record){
- const btn=document.getElementById('chat-btn');if(!btn||btn.disabled){toast('Une recherche Chat Expert est déjà en cours.','err');return;}
- end();
+ const btn=document.getElementById('chat-btn');if(!btn)return;
+ end();betproNewChatSession();
  const s={...record,liveKey:record.kind==='live'?key(record.raw):null,messages:[],pending:null,latest:null,signature:null,changed:false,lastAuto:now(),timer:null};
  active=s;betproEnableExpertVoice();originalGo('chat','expert');status(s,null);
  s.timer=setInterval(()=>void tick(s),refreshMs);
@@ -256,6 +258,7 @@ betproLivePageAttachActions=function(containerId,items,kind){
  }
 };
 sendChat=function(cardContext){
+ if(cardContext?.card_research){end();return originalSend(cardContext);}
  if(cardContext||!active)return originalSend(cardContext);
  const q=document.getElementById('chat-input')?.value.trim();if(q)return ask(active,q);
 };
