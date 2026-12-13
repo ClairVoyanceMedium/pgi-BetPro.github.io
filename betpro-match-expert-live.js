@@ -185,6 +185,7 @@ function context(s,x){
  const c=betproExpertCardData(s.raw,s.kind==='live'?'Match en direct':'Match à venir',{home:s.home,away:s.away,competition:s.competition});
  const result={home:s.home,away:s.away,competition:s.competition,sport:betproPoissonFixtureSport(s.sport)||s.sport,start_time:s.startTime||c.date,origin:'Matchs LIVE et à venir / Chat Expert',card_research:true,sport_source:c.sport_source};
  if(c.event_id)result.event_id=c.event_id;
+ for(const k of ['selected_event_id','selected_provider','selected_sport_key'])if(c[k])result[k]=c[k];
  if(x.mode==='live'){
   result.score_home=x.score.home;result.score_away=x.score.away;result.minute=x.minute;result.live_source=x.source;result.live_fixture_id=x.fixture_id;result.live_snapshot=x;
   if(x.source==='espn')result.event_id=x.fixture_id;
