@@ -6223,6 +6223,8 @@ function ttsClean(text){
   .replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^)]+\)/gi,'$1')
   .replace(/https?:\/\/[^\s<]+/gi,' ')
   .replace(/<\/?[a-z][a-z0-9]*(?:\s+[^<>\n]*)?\s*\/?>/gi,' ')
+  // Les tirets encodés en HTML doivent rester des séparateurs numériques, pas des espaces de milliers.
+  .replace(/&(?:hyphen|dash|ndash|mdash|minus|shy);|&#(?:0*(?:45|173|8208|8209|8210|8211|8212|8213|8259|8722|65112|65123|65293)|x0*(?:2d|ad|2010|2011|2012|2013|2014|2015|2043|2212|fe58|fe63|ff0d));/gi,'-')
   .replace(/&(?:nbsp|amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi,x=>/^&amp;$/i.test(x)?' et ':' ')
   .replace(/^\s*\|?[\s:|-]*-{2,}[\s:|-]*\|?\s*$/gm,'')
   .replace(/^[ \t]*(?:#{1,6}\s*|>\s*|[-*+•▪◦‣]\s+|\d{1,3}[.)]\s+)/gm,'')
@@ -6244,8 +6246,9 @@ function ttsClean(text){
   .replace(/(\d+(?:[.,]\d+)?)\s*[°º](?=\s|$|[.,;!?])/g,'$1 degrés')
   .replace(/\b[nN][°º]\s*(\d+)/g,'numéro $1')
   .replace(/(\d)\s*[’′]\s*(?=\s|$|[.,;!?])/g,'$1 minutes')
-  .replace(/\b(\d+)\s*[-–—:]\s*(\d+)\b/g,'$1 à $2')
-  .replace(/(^|[\s(=])[-−]\s*(?=\d)/g,'$1moins ')
+  // Scores et intervalles : traiter toutes les variantes Unicode avant de supprimer la ponctuation.
+  .replace(/(?<=\d)[\s\u200b\u2060]*[-\u00ad\u2010-\u2015\u2043\u2212\ufe58\ufe63\uff0d:][\s\u200b\u2060]*(?=\d)/g,' à ')
+  .replace(/(^|[\s(=])[-\u2010-\u2015\u2212\ufe63\uff0d]\s*(?=\d)/g,'$1moins ')
   .replace(/(^|[\s(=])\+\s*(?=\d)/g,'$1plus ')
   .replace(/≥/g,' supérieur ou égal à ').replace(/≤/g,' inférieur ou égal à ')
   .replace(/>/g,' supérieur à ').replace(/</g,' inférieur à ')
