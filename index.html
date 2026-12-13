@@ -5498,9 +5498,9 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
     </div>
   </div>
 </div>
-<script defer src="./betpro-app.js?v=20261212-voice-restart-v324"></script>
+<script defer src="./betpro-app.js?v=20261213-chat-session-v325"></script>
 <script defer src="./betpro-psg-logos.js?v=20261213-psg-crests-v2"></script>
-<script defer src="./betpro-match-expert-live.js?v=20261213-live-expert-v4"></script>
+<script defer src="./betpro-match-expert-live.js?v=20261213-live-expert-v5"></script>
 <script>
 
 document.addEventListener('DOMContentLoaded',function(){
@@ -5571,7 +5571,6 @@ function analyzePsgFixture(m){
  if(!validMatch(m)||m.date_only||m.opponent_pending)return;
  const input=el('chat-input'),btn=el('chat-btn');
  if(!input||!btn||typeof sendChat!=='function'||typeof go!=='function'){if(typeof toast==='function')toast('Chat Expert indisponible : recharge la page.','err');return;}
- if(btn.disabled){go('chat','expert');if(typeof toast==='function')toast('Une recherche Chat Expert est déjà en cours.','err');return;}
  const competition=String(m.competition||'Football'),feed=m.feed&&m.feed!=='all'?String(m.feed):competition==='Ligue 1'?'fra.1':competition==='Ligue des champions'?'uefa.champions':competition==='Coupe de France'?'fra.coupe_de_france':'';
  const stage=[m.round,m.matchday?'Journée '+m.matchday:'',m.leg].filter(Boolean).join(' · ');
  const match=String(m.home)+' contre '+String(m.away);
