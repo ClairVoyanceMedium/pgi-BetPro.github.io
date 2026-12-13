@@ -6727,7 +6727,7 @@ function betproExpertFixtureFeed(raw,competition,sport){
  [/eredivisie/,'soccer/ned.1'],[/primeira liga/,'soccer/por.1'],[/super lig/,'soccer/tur.1']
  ];
  const candidates=[r.espn_feed,r.feed,r.sport_source,r.sport_key,r._sport,r.sport,sport].filter(Boolean).map(x=>String(x).trim().toLowerCase());
- const exact=candidates.find(v=>/^(?:soccer|basketball|football|hockey|baseball|tennis|mma|rugby|rugby-league)\/[a-z0-9._-]+$/.test(v)&&!v.endsWith('/all'));
+ const exact=candidates.find(v=>/^(?:soccer|basketball|football|hockey|baseball|tennis|mma|rugby|rugby-league)\/[a-z0-9._-]+$/.test(v)&&!v.endsWith('/all'));if(exact)return exact;
  const discipline=betproPoissonFixtureSport(sport||r.sport||r._sport);
  if(discipline==='football'||candidates.some(v=>v.startsWith('soccer'))){
   const found=compRules.find(([re])=>re.test(label));if(found)return found[1];
@@ -6757,7 +6757,8 @@ function betproExpertCardData(raw,origin,extra={}){
  x.home=x.home||r.home_team||r.home_name||r.home||'';x.away=x.away||r.away_team||r.away_name||r.away||'';
  x.sport=x.sport||r.sport_key||r._sport||r.sport||'';x.competition=x.competition||r.competition||r.sport_title||r.league||'';
  x.sport_source=betproExpertFixtureFeed(r,x.competition,x.sport);
- x.event_id=String(r.source==='espn'?(r.fixture_id||r.event_id||r.id||''):(r.espn_id||r.espn_event_id||''));
+ x.event_id=String(String(r.source||'').toLowerCase()==='espn'?(r.fixture_id||r.event_id||r.id||''):(r.espn_id||r.espn_event_id||''));
+ x.selected_event_id=String(r.event_id||r.fixture_id||r.id||'');x.selected_provider=String(r.source||r.provider||'');x.selected_sport_key=String(r.sport_key||r._sport||r.sport||'');
  x.date=x.date||betproPoissonStartValue(r)||r.start_time||r.startTime||r.start_at||r.event_start_at||r.commence_time||r.kickoff||r.race_time||r.start||r.time||'';
  x.match=x.match||r.match||'';x.selection=x.selection||r.selection||'';x.odds=x.odds??r.odds;
  if(r.score&&typeof r.score==='object'){x.score_home=r.score.home;x.score_away=r.score.away;}
@@ -6808,6 +6809,7 @@ function betproExpertRunCard(x){
  const sport=betproPoissonFixtureSport(x.sport||'');if(sport)ctx.sport=sport;else if(x.sport)ctx.sport=x.sport;
  if(x.date)ctx.start_time=x.date;
  if(x.sport_source)ctx.sport_source=x.sport_source;if(x.event_id)ctx.event_id=x.event_id;if(x.origin)ctx.origin=x.origin;
+ for(const k of ['selected_event_id','selected_provider','selected_sport_key'])if(x[k])ctx[k]=x[k];
  ctx.card_research=true;if(x.match)ctx.match=x.match;if(x.race_id)ctx.race_id=x.race_id;if(x.selection)ctx.selection=x.selection;
  if(!document.getElementById('s-chat')?.classList.contains('on'))go('chat','expert');
  input.value='Analyse détaillée de '+match+'. '+parts.join(' | ')+'. Vérifie la rencontre, la forme récente, les absences, les cotes, les actualités et les forums pertinents. Donne les arguments pour et contre, les limites et les sources réellement consultées.';
