@@ -3,7 +3,7 @@
 'use strict';
 const psgUrl='https://a.espncdn.com/i/teamlogos/soccer/500/160.png';
 // Direct crest URLs confirmed from the club website and the Wikimedia file page.
-const knownCrests=new Map([['mamelodi sundowns',['https://sundownsfc.co.za/wp-content/uploads/2017/09/Logo-2Stars-2026-128x109.png','https://sundownsfc.co.za/wp-content/uploads/2026/05/web-logo-2026.png']],['como',['https://upload.wikimedia.org/wikipedia/commons/2/2c/Logo_Como_1907_2019.png']]]);
+const knownCrests=new Map([['mamelodi sundowns',['https://sundownsfc.co.za/wp-content/uploads/2017/09/Logo-2Stars-2026-128x109.png','https://sundownsfc.co.za/wp-content/uploads/2026/05/web-logo-2026.png']],['como',['https://upload.wikimedia.org/wikipedia/commons/2/2c/Logo_Como_1907_2019.png']],['saint pierre milizac',['https://spmilizac.fr/wp-content/uploads/2022/06/cropped-cropped-cropped-cropped-cropped-cropped-cropped-cropped-cropped-logo1_ajuste-150x150.png?crop=1']]]);
 const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const aliases=new Map([
  ['psg','paris saint germain'],['paris sg','paris saint germain'],['paris saint germain fc','paris saint germain'],
@@ -14,7 +14,7 @@ const aliases=new Map([
  ['as monaco','monaco'],['as monaco fc','monaco'],['losc lille','lille'],['lille osc','lille'],
  ['stade rennais','rennes'],['stade rennais fc','rennes'],['ogc nice','nice'],['fc nantes','nantes'],
  ['stade brestois 29','brest'],['stade brestois','brest'],['rc strasbourg alsace','strasbourg'],['racing strasbourg','strasbourg'],
- ['paris fc','paris fc'],['fc paris','paris fc'],['saint pierre milizac fc','saint pierre milizac'],
+ ['paris fc','paris fc'],['fc paris','paris fc'],['saint pierre milizac fc','saint pierre milizac'],['saint pierre de milizac','saint pierre milizac'],['la saint pierre de milizac','saint pierre milizac'],['la st pierre de milizac','saint pierre milizac'],['sp milizac','saint pierre milizac'],['milizac','saint pierre milizac'],
  ['aston villa fc','aston villa'],['fc barcelona','barcelona'],['fc barcelone','barcelona'],['barcelone','barcelona'],
  ['bayern munchen','bayern munich'],['fc bayern munchen','bayern munich'],['bayern munich','bayern munich']
 ]);
@@ -73,13 +73,13 @@ function scheduleEntries(d){
 async function resolve(name,raw={}){
  if(isPSG(name))return psgUrl;
  if(!name||/confirmer|inconnu|tbd|winner|vainqueur/i.test(String(name)))return '';
- const n=canonical(name),ls=leagues(raw),k=n+'|'+ls.join(',');
+ const n=canonical(name),ls=leagues(raw),d=new Date(raw.start||raw.start_time||Date.now()),year=Number.isFinite(d.getTime())?d.getUTCFullYear()-(d.getUTCMonth()<6?1:0):new Date().getUTCFullYear(),k=n+'|'+year+'|'+ls.join(',');
  const old=cache.get(k);if(old&&Date.now()-old.at<(old.url?ttl:300000))return old.url;
  const base='https://site.api.espn.com/apis/site/v2/sports/soccer/';
  // Le calendrier du PSG est prioritaire : correspondance exacte du nom de l'adversaire.
  for(const league of ls){
-  const d=await getJSON(base+league+'/teams/160/schedule');
-  const url=uniqueLogo(scheduleEntries(d),name);
+  const data=await getJSON(base+league+'/teams/160/schedule?season='+year);
+  const url=uniqueLogo(scheduleEntries(data),name);
   if(url){cache.set(k,{at:Date.now(),url});return url;}
  }
  // Si la rencontre n'est pas encore dans le calendrier ESPN, utiliser le catalogue des clubs.
@@ -95,7 +95,11 @@ function sideData(raw,side,name){
  const t=raw?.[side+'_team']&&typeof raw[side+'_team']==='object'?raw[side+'_team']:raw?.[side]&&typeof raw[side]==='object'?raw[side]:null;
  const url=validUrl(raw?.[side+'_logo'])||validUrl(raw?.[side+'_logo_url'])||validUrl(t?.logo)||validUrl(t?.logos?.[0]?.href);
  const src=String(raw?.source||'').toLowerCase(),id=raw?.[side+'_id']??raw?.[side+'_team_id']??t?.id;
- return isPSG(name)?psgUrl:url||(src==='espn'?espnUrl(id):src==='api-football'?afUrl(id):'');
+ if(isPSG(name))return psgUrl;
+ const label=t?.displayName||t?.name||raw?.[side+'_logo_team']||'';
+ if(label&&canonical(label)!==canonical(name))return '';
+ if(url&&(/\/160\.png(?:\?|$)/.test(url)&&url.includes('espn')||/\/85\.png(?:\?|$)/.test(url)&&url.includes('api-sports')))return '';
+ return url||(src==='espn'?espnUrl(id):src==='api-football'?afUrl(id):'');
 }
 function initials(name){
  const n=String(name||'').trim();if(!n||/confirmer|inconnu|tbd|winner|vainqueur/i.test(n))return '?';
@@ -104,6 +108,7 @@ function initials(name){
 function badge(name,raw={},side='',size=34){
  const box=document.createElement('span');box.className='bp-psg-auto-badge';box.style.setProperty('--bp-logo-size',size+'px');box.title='Écusson de '+name;
  const fallback=document.createElement('span');fallback.className='bp-psg-auto-fallback';fallback.textContent=initials(name);fallback.setAttribute('aria-label','Écusson non disponible : '+name);box.append(fallback);
+ box.dataset.bpTeam=canonical(name);
  const attempted=new Set();
  function display(url){
   if(!url||attempted.has(url))return false;
@@ -114,10 +119,10 @@ function badge(name,raw={},side='',size=34){
   box.append(img);img.src=url;return true;
  }
  let requested=false;
- async function secondary(){const direct=nextKnown();if(direct&&display(direct))return;const provided=sideData(raw,side,name);if(provided&&!attempted.has(provided)&&display(provided))return;if(requested)return;requested=true;const url=await resolve(name,raw).catch(()=> '');if(url&&!attempted.has(url))display(url);else box.title='Écusson indisponible : '+name;}
+ async function secondary(){const direct=nextKnown();if(direct&&display(direct))return;if(!requested){requested=true;const url=await resolve(name,raw).catch(()=> '');if(url&&!attempted.has(url)&&display(url))return;}const provided=sideData(raw,side,name);if(provided&&!attempted.has(provided)&&display(provided))return;box.title='Écusson indisponible : '+name;}
  const known=knownCrests.get(canonical(name))||[];
  function nextKnown(){return known.find(url=>!attempted.has(url));}
- const primary=nextKnown()||sideData(raw,side,name);
+ const primary=isPSG(name)?psgUrl:nextKnown();
  if(!display(primary))void secondary();
  return box;
 }
@@ -142,7 +147,7 @@ function chatFixture(raw){
  }
  wrap.before(row);
 }
-window.BetProPsgLogos={badge,decorateHeading,chatFixture,clearChatLogo,isPSG,pair};
+window.BetProPsgLogos={badge,decorateHeading,chatFixture,clearChatLogo,isPSG,pair,canonical};
 if(typeof go==='function'){const original=go;go=function(...args){clearChatLogo();return original.apply(this,args);};}
 if(typeof clearChat==='function'){const original=clearChat;clearChat=function(...args){clearChatLogo();return original.apply(this,args);};}
 })();
