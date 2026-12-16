@@ -5499,7 +5499,7 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
   </div>
 </div>
 <script defer src="./betpro-app.js?v=20261213-voice-score-v328"></script>
-<script defer src="./betpro-psg-logos.js?v=20261213-psg-crests-v2"></script>
+<script defer src="./betpro-psg-logos.js?v=20261216-psg-crests-v3"></script>
 <script defer src="./betpro-match-expert-live.js?v=20261213-live-expert-v7"></script>
 <script>
 
@@ -5561,7 +5561,7 @@ if ('serviceWorker' in navigator) {
 <script>
 (function(){
 'use strict';
-const cacheKey='betpro-psg-panel-v3';
+const cacheKey='betpro-psg-panel-v4';
 const seed={season:2026,checked_at:'2026-12-03T15:30:00Z',league:{rank:1,points:32,played:13,checked_at:'2026-12-05T03:30:00Z',source:'BeFoot'},champions:{rank:2,points:13,played:5,checked_at:'2026-12-05T03:30:00Z',source:'UEFA / Footmercato'},champions_status:'scheduled',partial:true,next:{home:'Toulouse',away:'Paris Saint-Germain',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/179.png',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-04T19:45:00Z',competition:'Ligue 1',channel:'Ligue 1+ 2',tv_source:'Ligue 1 · programmation officielle'},ucl:{home:'Aston Villa',away:'Paris Saint-Germain',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/362.png',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-08T20:00:00Z',competition:'Ligue des champions',round:'Phase de ligue',matchday:6,channel:'CANAL+ FOOT',tv_source:'CANAL+ · programme officiel'}};
 let pending=false,last=0;
 const el=id=>document.getElementById(id);
@@ -5591,7 +5591,9 @@ function currentSeason(){const d=new Date();return d.getUTCFullYear()-(d.getUTCM
 function validRank(r){return r&&Number.isInteger(Number(r.rank))&&Number(r.rank)>0&&r.points!=null&&Number.isFinite(Number(r.points))&&Number(r.points)>=0;}
 function validMatch(m){return m&&m.home&&m.away&&Number.isFinite(Date.parse(m.start))&&Date.parse(m.start)>Date.now();}
 function norm(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\b(fc|cf|sc)\b/g,'').replace(/\s+/g,' ').trim().replace(/^(psg|paris sg)$/,'paris saint germain');}
-function sameMatch(a,b){if(!a||!b)return false;if(a.id&&b.id&&String(a.id)===String(b.id))return true;const same=(x,y)=>{x=norm(x);y=norm(y);return x===y||x.length>=6&&y.includes(x)||y.length>=6&&x.includes(y);};return Math.abs(Date.parse(a.start)-Date.parse(b.start))<45*60000&&((same(a.home,b.home)&&same(a.away,b.away))||(same(a.home,b.away)&&same(a.away,b.home)));}
+function teamKey(v){return window.BetProPsgLogos?.canonical(v)||norm(v);}
+function sameMatch(a,b){if(!a||!b)return false;const same=(x,y)=>!!x&&!!y&&teamKey(x)===teamKey(y);const teamsMatch=(same(a.home,b.home)&&same(a.away,b.away))||(same(a.home,b.away)&&same(a.away,b.home));return teamsMatch&&((a.id&&b.id&&String(a.id)===String(b.id))||Math.abs(Date.parse(a.start)-Date.parse(b.start))<45*60000);}
+function inheritedLogo(name,metadata){const key=teamKey(name);if(!key||!metadata)return null;for(const side of ['home','away'])if(teamKey(metadata[side])===key&&metadata[side+'_logo'])return metadata[side+'_logo'];return null;}
 const calendar=[seed.next,seed.ucl,{home:'Paris Saint-Germain',away:'Paris FC',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-12T16:15:00Z',competition:'Ligue 1',channel:'Ligue 1+',tv_source:'LFP'},{home:'Paris Saint-Germain',away:'Adversaire à confirmer',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-16T22:59:00Z',date_only:true,opponent_pending:true,competition:'Coupe intercontinentale',round:'Finale'},{home:'Saint-Pierre Milizac FC',away:'Paris Saint-Germain',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2026-12-19T20:00:00Z',competition:'Coupe de France',round:'32èmes de finale'},{home:'Racing Club de Lens',away:'Paris Saint-Germain',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2027-01-03T19:45:00Z',competition:'Ligue 1'},{home:'Angers SCO',away:'Paris Saint-Germain',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2027-01-16T16:15:00Z',competition:'Ligue 1'},{home:'Como',away:'Paris Saint-Germain',away_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2027-01-20T20:00:00Z',competition:'Ligue des champions',round:'Phase de ligue',matchday:7},{home:'Paris Saint-Germain',away:'Galatasaray',home_logo:'https://a.espncdn.com/i/teamlogos/soccer/500/160.png',start:'2027-01-27T20:00:00Z',competition:'Ligue des champions',round:'Phase de ligue',matchday:8}];
 function merge(d,prior){const season=currentSeason(),sameSeason=Number(d?.season)===season,previous=Number(prior?.season)===season?prior:{},fallback=season===2026?seed:{};
  const incoming=sameSeason?d:{},status=incoming.champions_status==='eliminated'?'eliminated':incoming.champions_status==='scheduled'&&validMatch(incoming.ucl)?'scheduled':previous.champions_status==='eliminated'?'eliminated':incoming.champions_status||previous.champions_status||'unconfirmed';
@@ -5604,9 +5606,9 @@ function merge(d,prior){const season=currentSeason(),sameSeason=Number(d?.season
  const all=[];
  for(const m of [...primary,...fallbackMatches]){if(!validMatch(m)||withdrawn.some(w=>sameMatch(w,m))||status==='eliminated'&&m.competition==='Ligue des champions')continue;
   const existing=all.find(x=>sameMatch(x,m)||(x.opponent_pending||m.opponent_pending)&&x.competition===m.competition&&Math.abs(Date.parse(x.start)-Date.parse(m.start))<24*3600000);
-  if(existing)continue;
+  if(existing){if(existing.opponent_pending&&!m.opponent_pending){const index=all.indexOf(existing);all.splice(index,1);}else continue;}
   const metadata=[...older,...candidates].find(x=>x&&sameMatch(x,m))||{};
-  all.push({...metadata,...m,round:m.round||metadata.round||null,matchday:m.matchday||metadata.matchday||null,leg:m.leg||metadata.leg||null,channel:m.channel||metadata.channel||null,tv_source:m.tv_source||metadata.tv_source||null,home_logo:m.home_logo||metadata.home_logo||null,away_logo:m.away_logo||metadata.away_logo||null});
+  all.push({...metadata,...m,round:m.round||metadata.round||null,matchday:m.matchday||metadata.matchday||null,leg:m.leg||metadata.leg||null,channel:m.channel||metadata.channel||null,tv_source:m.tv_source||metadata.tv_source||null,home_logo:m.home_logo||inheritedLogo(m.home,metadata),away_logo:m.away_logo||inheritedLogo(m.away,metadata),home_logo_team:m.home,away_logo_team:m.away});
  }
  all.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
  const chooseRank=k=>[incoming[k],previous[k],fallback[k]].filter(validRank).sort((a,b)=>(Number(b.played)||0)-(Number(a.played)||0)||Date.parse(b.checked_at||0)-Date.parse(a.checked_at||0))[0]||null;
@@ -5627,7 +5629,7 @@ fixture('bp-psg-ucl',eliminated?null:d.ucl,eliminated?'Éliminé / disqualifié'
 const checked=new Date(d.checked_at||0);el('bp-psg-source').textContent=(d.partial?'Dernières données disponibles · ':'Calendrier actualisé · ')+(d.checked_at&&Number.isFinite(checked.getTime())?checked.toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'actualisation indisponible');}
 function loadSaved(){try{const d=JSON.parse(localStorage.getItem(cacheKey)||'null');return merge(d||{},seed);}catch(_){return merge({},seed);}}
 async function refresh(){if(!el('s-live')?.classList.contains('on')||pending||Date.now()-last<5*60000||document.hidden)return;pending=true;last=Date.now();try{const d=await api('/api/psg/panel','GET',null,{timeoutMs:25000,noCache:true});if(!d?.ok)throw Error('Source indisponible');const complete=merge(d,loadSaved());render(complete);try{localStorage.setItem(cacheKey,JSON.stringify(complete));}catch(_){}}catch(_){render(loadSaved());}finally{pending=false;}}
-function init(){const section=el('s-live');if(!section)return;render(loadSaved());new MutationObserver(refresh).observe(section,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',refresh);setInterval(()=>{if(section.classList.contains('on')&&!document.hidden){render(loadSaved());refresh();}},60000);refresh();}
+function init(){const section=el('s-live');if(!section)return;render(loadSaved());new MutationObserver(()=>{render(loadSaved());refresh();}).observe(section,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',refresh);setInterval(()=>{if(section.classList.contains('on')&&!document.hidden){render(loadSaved());refresh();}},60000);refresh();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
