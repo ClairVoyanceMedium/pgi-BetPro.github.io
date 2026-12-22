@@ -10066,6 +10066,28 @@ let tickerLoadSequence = 0;
 // Évite les redessins inutiles et les retours intempestifs au début des actualités.
 let tickerRenderedMarkup = null;
 let tickerResizeObserver = null;
+let tickerViewportCleanup = null, tickerViewportSync = null;
+let tickerInitialLoadComplete = false, tickerInitialStartPending = true;
+// Au chargement, le cache reste lisible mais immobile jusqu'au premier relevé.
+// La première liste actualisée démarre toujours au début, sans déplacer la page.
+function tickerReleaseInitial(){
+ if(!tickerInitialStartPending||!tickerInitialLoadComplete||tickerRenderPending)return;
+ tickerInitialStartPending=false;
+ const box=document.getElementById('news-ticker-scroll-box');
+ if(box)box.scrollTop=0;
+ tickerScrollState.position=0;tickerScrollState.lastFrame=0;
+ tickerViewportSync?.();
+}
+function tickerViewportVisible(box){
+ if(!box||!tickerHomeVisible())return false;
+ const rect=box.getBoundingClientRect();
+ const viewport=window.visualViewport;
+ const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
+ const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
+ const mobileHeader=document.querySelector('.mb')?.getBoundingClientRect();
+ const visibleTop=mobileHeader?.height>0?Math.max(top,mobileHeader.bottom):top;
+ return rect.width>0&&rect.height>0&&rect.right>left&&rect.left<left+width&&rect.bottom>visibleTop&&rect.top<top+height;
+}
 let tickerRenderPending=null,tickerRenderTimer=null,tickerRenderStarted=0;
 function tickerQueueCommit(){
  if(tickerRenderTimer)clearTimeout(tickerRenderTimer);
@@ -10077,6 +10099,7 @@ function tickerQueueCommit(){
   if(tickerScrollState.userScrolling||box?._betproFormOpen||box?._betproFollowOpen){tickerRenderStarted=Date.now();tickerQueueCommit();return;}
   const args=tickerRenderPending;tickerRenderPending=null;tickerRenderStarted=0;
   betproTickerRenderNow(...args);
+  tickerReleaseInitial();
  },Math.max(100,Math.min(900,2500-elapsed)));
 }
 function betproTickerRender(news,sportPayload,loadSequence,persistSnapshot=false){
@@ -10085,7 +10108,9 @@ function betproTickerRender(news,sportPayload,loadSequence,persistSnapshot=false
  if(!inner?.querySelector('.ticker-item')){
   if(tickerRenderTimer)clearTimeout(tickerRenderTimer);
   tickerRenderPending=null;tickerRenderTimer=null;tickerRenderStarted=0;
-  return betproTickerRenderNow(news,sportPayload,loadSequence,persistSnapshot);
+  const rendered=betproTickerRenderNow(news,sportPayload,loadSequence,persistSnapshot);
+  tickerReleaseInitial();
+  return rendered;
  }
  tickerRenderPending=[news,sportPayload,loadSequence,persistSnapshot];
  if(!tickerRenderStarted)tickerRenderStarted=Date.now();
@@ -10887,6 +10912,7 @@ function betproTickerRenderNow(news,sportPayload,loadSequence,persistSnapshot=fa
       ? `${news.filter(x=>x.is_match).length} rencontres · ${news.filter(x=>!x.is_match&&!x.is_status&&tickerHasFrenchArticleTitle(x)).length} actus FR · ${sportCategories.size} sport${sportCategories.size>1?'s':''}${hasTurf?' + PMU':''}${editorialMedia.size?' · '+editorialMedia.size+' médias supplémentaires':''}${completeMultisport?' · couverture complète':(degraded?' · flux partiel':'')}`
       : 'Flux momentanément indisponible';
     if (!news.length) {
+      tickerViewportCleanup?.();
       if (tickerAnimFrame) cancelAnimationFrame(tickerAnimFrame);
       tickerAnimFrame = null;
       renderTickerSafetyFallback('Flux en cours de mise à jour. Seules les rencontres et actualités vérifiées sont publiées.', true);
@@ -11055,6 +11081,7 @@ ${blocks}`}]
     // Conserver l'article visible et sa position exacte pendant les arrivées
     // successives du cache, des résultats sportifs, du PMU et des traductions FR.
     const previous=tickerRememberPosition(tickerBox,inner);
+    tickerViewportCleanup?.();
     if(tickerAnimFrame)cancelAnimationFrame(tickerAnimFrame);
     tickerAnimFrame=null;
     if(tickerResizeObserver){tickerResizeObserver.disconnect();tickerResizeObserver=null;}
@@ -11095,18 +11122,57 @@ ${blocks}`}]
       if(tickerBox)tickerResizeObserver.observe(tickerBox);
     }
 
+    // Programme des images seulement quand le flux est réellement visible,
+    // notamment sous la barre fixe mobile. Hors écran : aucun rattrapage.
     function tickerAnimate(frameTime){
+      tickerAnimFrame=null;
+      if(tickerInitialStartPending||!tickerViewportVisible(tickerBox)){
+        tickerScrollState.lastFrame=0;return;
+      }
       const previousFrame=tickerScrollState.lastFrame||frameTime;
       const elapsedMs=Math.min(64,Math.max(0,frameTime-previousFrame));
       tickerScrollState.lastFrame=frameTime;
-      if(tickerHomeVisible()&&!tickerPaused&&tickerBox&&(!tickerScrollState.userScrolling||tickerBox._betproFollowOpen)&&!tickerBox._betproFormOpen&&tickerScrollHeight>tickerViewHeight){
+      if(!tickerPaused&&(!tickerScrollState.userScrolling||tickerBox._betproFollowOpen)&&!tickerBox._betproFormOpen&&tickerScrollHeight>tickerViewHeight){
         tickerScrollState.position+=TICKER_SPEED_PX_PER_SECOND*(elapsedMs/1000);
         if(tickerScrollState.position>=tickerScrollHeight)tickerScrollState.position%=tickerScrollHeight;
         tickerBox.scrollTop=tickerScrollState.position;
       }
       tickerAnimFrame=requestAnimationFrame(tickerAnimate);
     }
-    tickerAnimFrame=requestAnimationFrame(tickerAnimate);
+    function syncTickerViewport(){
+      if(tickerInitialStartPending||!tickerViewportVisible(tickerBox)){
+        if(tickerAnimFrame!==null)cancelAnimationFrame(tickerAnimFrame);
+        tickerAnimFrame=null;tickerScrollState.lastFrame=0;
+      }else if(tickerAnimFrame===null){
+        tickerScrollState.lastFrame=0;
+        tickerAnimFrame=requestAnimationFrame(tickerAnimate);
+      }
+    }
+    tickerViewportSync=syncTickerViewport;
+    const visibilityObserver=typeof IntersectionObserver!=='undefined'&&tickerBox?
+      new IntersectionObserver(syncTickerViewport):null;
+    visibilityObserver?.observe(tickerBox);
+    const dash=document.getElementById('s-dash');
+    const sectionObserver=typeof MutationObserver!=='undefined'&&dash?
+      new MutationObserver(syncTickerViewport):null;
+    sectionObserver?.observe(dash,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('scroll',syncTickerViewport,{passive:true});
+    window.addEventListener('resize',syncTickerViewport,{passive:true});
+    window.visualViewport?.addEventListener('resize',syncTickerViewport,{passive:true});
+    window.visualViewport?.addEventListener('scroll',syncTickerViewport,{passive:true});
+    document.addEventListener('visibilitychange',syncTickerViewport);
+    tickerViewportCleanup=()=>{
+      visibilityObserver?.disconnect();sectionObserver?.disconnect();
+      window.removeEventListener('scroll',syncTickerViewport);
+      window.removeEventListener('resize',syncTickerViewport);
+      window.visualViewport?.removeEventListener('resize',syncTickerViewport);
+      window.visualViewport?.removeEventListener('scroll',syncTickerViewport);
+      document.removeEventListener('visibilitychange',syncTickerViewport);
+      if(tickerAnimFrame!==null)cancelAnimationFrame(tickerAnimFrame);
+      tickerAnimFrame=null;tickerScrollState.lastFrame=0;
+      tickerViewportSync=null;tickerViewportCleanup=null;
+    };
+    syncTickerViewport();
 
     function setupTickerClicks(container) {
       if(!container) return;
@@ -11177,6 +11243,20 @@ ${blocks}`}]
 async function loadTicker(){
   if(tickerRefreshPending)return tickerRefreshPending;
   const loadSequence=++tickerLoadSequence;
+  const initialLoad=!tickerInitialLoadComplete;
+  if(initialLoad){
+    // Recharger les sources du flux, sans supprimer les sauvegardes utiles ni
+    // modifier les caches des autres rubriques; les nouvelles réponses sont
+    // ensuite mises en cache normalement pour les actualisations automatiques.
+    const isTickerPath=path=>path.startsWith('/api/ticker?')||path.startsWith('/api/news?')||path.startsWith('/api/turf/upcoming?date_filter=');
+    for(const path of BETPRO_READ_CACHE_MEMORY.keys())if(isTickerPath(path))BETPRO_READ_CACHE_MEMORY.delete(path);
+    try{
+      for(let i=localStorage.length-1;i>=0;i--){
+        const key=localStorage.key(i);
+        if(key?.startsWith(BETPRO_READ_CACHE_PREFIX)&&isTickerPath(key.slice(BETPRO_READ_CACHE_PREFIX.length)))localStorage.removeItem(key);
+      }
+    }catch(_){}
+  }
   const saved=betproTickerReadFastSnapshot();
   if(saved.length){if(!document.getElementById('news-ticker-inner')?.querySelector('.ticker-item'))betproTickerRender(saved,{meta:{degraded:true}},loadSequence);}
   else{
@@ -11207,7 +11287,10 @@ async function loadTicker(){
   })();
   tickerRefreshPending=task;
   try{return await task;}
-  finally{if(tickerRefreshPending===task)tickerRefreshPending=null;}
+  finally{
+    if(tickerRefreshPending===task)tickerRefreshPending=null;
+    if(initialLoad){tickerInitialLoadComplete=true;tickerReleaseInitial();}
+  }
 }
 
 // ═══════════════════════════════════════════════
