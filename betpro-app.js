@@ -516,7 +516,7 @@ function setScanSport(el){
   else{if(el.classList.contains('on')){liveSportSet.delete(sport);if(!liveSportSet.size)liveSportSet=new Set(['all']);}else{liveSportSet.delete('all');liveSportSet.add(sport);}}
   liveSportFilter=liveSportSet.has('all')?'all':[...liveSportSet].sort().join(',');
   document.querySelectorAll('.ssb').forEach(b=>b.classList.toggle('on',liveSportSet.has('all')?b.dataset.sport==='all':liveSportSet.has(b.dataset.sport||'')));
-  if(document.querySelector('.dir-card')||document.querySelector('.oc')){filterScanCards();}
+  if(document.querySelector('.dir-card')||document.querySelector('.oc')||document.querySelector('#scan-classic-res [data-sport-key]')){filterScanCards();const box=document.getElementById('scan-classic-res');if(box&&betProActiveEngine==='classic'){++betProClassicScanSeq;box.innerHTML='<div class="info">Sport sélectionné. Lancez le Scan Classique pour actualiser les cotes et le calendrier de cette sélection.</div>';const button=document.getElementById('scan-classic-btn');if(button)button.disabled=false;}}
 }
 const LIVE_SPORT_KEYS={soccer:['soccer'],basketball:['basketball','nba'],tennis:['tennis'],rugby:['rugby'],icehockey:['icehockey','hockey'],baseball:['baseball'],mma:['mma'],boxing:['boxing'],americanfootball:['americanfootball','nfl'],handball:['handball'],volleyball:['volleyball']};
 function matchesSportFilter(sport,filter){if(filter==='all')return true;const name=String(sport||'').toLowerCase();return String(filter||'').split(',').some(cat=>{const keys=LIVE_SPORT_KEYS[cat]||[cat];return keys.some(k=>name.includes(k));});}
@@ -5264,7 +5264,8 @@ function betproScheduleOnlyMarkup(fixtures,marketEvents,params={},open=false){
   seen.add(id);return true;
  }).sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time));
  if(!list.length)return '';
- return '<details class="betpro-find-coverage" '+(open?'open':'')+' style="margin-top:16px"><summary style="font-weight:800">Calendrier : '+list.length+' rencontre(s) sans carte de cote validée</summary><p style="color:var(--mu);margin:8px 0">Rencontres à venir issues des sources disponibles. Ce ne sont pas des recommandations et aucune cote manquante n’est inventée.</p>'+list.map(f=>'<div class="card" data-sport-key="'+esc(f.sport||'')+'" style="padding:12px;margin:8px 0"><div style="font-weight:700;color:var(--tx)">'+betproClassicSportIcon(f.sport)+' '+esc(f.home_name)+' / '+esc(f.away_name)+'</div><div style="font-size:12px;color:var(--mu);margin-top:4px">'+esc(f.competition||f.sport_label||'Rencontre')+' · '+esc(betproClassicDate(f.start_time))+'</div><div style="font-size:11px;color:var(--am);margin-top:5px">Programmée · Cote non recoupée · '+esc(f.source||'Calendrier')+(f.observed_at?' · relevé '+esc(betproClassicDate(f.observed_at)):'')+'</div></div>').join('')+'</details>';
+ const conflicts=list.filter(f=>f.schedule_conflict).length;
+ return '<details class="betpro-find-coverage" '+(open?'open':'')+' style="margin-top:16px"><summary style="font-weight:800">Calendrier : '+list.length+' affiche(s) sans carte de cote validée'+(conflicts?' · '+conflicts+' contradictoire(s) à confirmer':'')+'</summary><p style="color:var(--mu);margin:8px 0">Calendrier des sources disponibles, sans recommandation. Les affiches de combat non confirmées ou contradictoires ne sont pas des rendez-vous officiels.</p>'+list.map(f=>'<div class="card" data-sport-key="'+esc(f.sport||'')+'" style="padding:12px;margin:8px 0"><div style="font-weight:700;color:var(--tx)">'+betproClassicSportIcon(f.sport)+' '+esc(f.home_name)+' / '+esc(f.away_name)+'</div><div style="font-size:12px;color:var(--mu);margin-top:4px">'+esc(f.competition||f.sport_label||'Rencontre')+' · '+esc(betproClassicDate(f.start_time))+'</div><div style="font-size:11px;color:var(--am);margin-top:5px">'+(f.schedule_conflict?'Affiche contradictoire, horaire non confirmé':f.schedule_status==='calendar_unconfirmed'?'Combat répertorié, horaire à confirmer':'Programmée selon la source')+' · Cote non recoupée · '+esc(f.source||'Calendrier')+(f.observed_at?' · relevé '+esc(betproClassicDate(f.observed_at)):'')+'</div></div>').join('')+'</details>';
 }
 
 async function doClassicScan(){
@@ -5312,7 +5313,7 @@ async function doClassicScan(){
       });
     const missingProvider=selected.filter(x=>['icehockey','tennis','rugby','handball','baseball','volleyball'].includes(x)&&!(d.supported_sports||[]).includes(x));
     const d1Limit=(d.rescue_warnings||[]).some(x=>/D1_ERROR|daily row write limit|exceeded D1/i.test(x?.reason||''));
-    const schedule=betproScheduleOnlyMarkup(fixtures,events,dateParams,events.length===0);
+    const schedule=betproScheduleOnlyMarkup(fixtures,events,dateParams,events.length===0||selected.length===1&&selected[0]!=='all');
     const issue=events.length===0&&d1Limit?'Limite quotidienne d’écriture Cloudflare D1 atteinte. Le rattrapage des cotes est suspendu temporairement, sans fabriquer de cartes.':
       events.length===0&&d.quota_blocked?'Budget de crédits Odds API protégé. Les appels supplémentaires sont suspendus.':
       events.length===0&&missingProvider.length?'Aucune compétition active chez le fournisseur de cotes pour : '+missingProvider.join(', ')+'.':'';
@@ -7722,7 +7723,7 @@ async function betproPoissonFetchSelectedSport(){
    'GET',null,{timeoutMs:26000,noCache:true});
   if(seq!==p.seq||p.mode!=='upcoming')return;
   if(!data?.ok||!Array.isArray(data.events))throw Error(String(data?.error||'Source sportive indisponible'));
-  const fresh=[...data.events,...(data.fixtures||[])].map(e=>betproPoissonNormalizeFixture(e,e.source||'Catalogue '+betproPoissonSportLabel(sport),'upcoming')).filter(Boolean);
+  const fresh=[...data.events,...(data.fixtures||[]).filter(f=>!f.schedule_conflict)].map(e=>betproPoissonNormalizeFixture(e,e.source||'Catalogue '+betproPoissonSportLabel(sport),'upcoming')).filter(Boolean);
   let added=0;
   for(const event of fresh){
    const existing=p.fixtures.find(f=>betproPoissonSameFixture(f,event));
@@ -7736,6 +7737,8 @@ async function betproPoissonFetchSelectedSport(){
    Date.parse(a.start_time)-Date.parse(b.start_time));
   p.cache.upcoming={time:Date.now(),fixtures:p.fixtures};
   betproPoissonRenderFixtures();
+  const conflicts=(data.fixtures||[]).filter(f=>f.schedule_conflict).length;
+  if(conflicts)betproPoissonSetPickerStatus('Calendrier '+betproPoissonSportLabel(sport)+' : '+conflicts+' affiche(s) contradictoire(s) non proposées. Consultez le scan Classique pour le détail du catalogue.');
  }catch(error){
   if(seq===p.seq&&p.mode==='upcoming')betproPoissonSetPickerStatus('Calendrier '+betproPoissonSportLabel(sport)+
    ' partiellement disponible : '+String(error?.message||error)+'.');
@@ -7782,7 +7785,7 @@ async function betproPoissonLoadFixtures(mode='upcoming',force=false){
       const classic=feeds[1].status==='fulfilled'?feeds[1].value:null;
       if(cal?.ok)events.push(...(cal.fixtures||[]).filter(x=>x.status==='scheduled').map(x=>betproPoissonNormalizeFixture(x,'ESPN calendrier','upcoming')).filter(Boolean));
       else warnings.push('Calendrier ESPN inaccessible');
-      if(classic?.ok)events.push(...[...(classic.events||[]),...(classic.fixtures||[])].map(x=>betproPoissonNormalizeFixture(x,x.source||'Catalogue BetPro','upcoming')).filter(Boolean));
+      if(classic?.ok)events.push(...[...(classic.events||[]),...(classic.fixtures||[]).filter(f=>!f.schedule_conflict)].map(x=>betproPoissonNormalizeFixture(x,x.source||'Catalogue BetPro','upcoming')).filter(Boolean));
       else warnings.push('Catalogue des cotes temporairement indisponible');
       if(cal?.source_warnings?.length)warnings.push('Certaines compétitions ESPN indisponibles');
     }
@@ -11070,7 +11073,7 @@ ${blocks}`}]
           <div class="ticker-title" id="ticker-t-${art._id||Math.random().toString(36).slice(2)}">${titleHtml}</div>
           ${displayDescription?`<div class="ticker-description">${esc(displayDescription.slice(0,220))}${displayDescription.length>220?'…':''}</div>`:''}
           ${art.source&&!tickerTechnicalNotice(art.source)?`<div class="ticker-meta">Source : ${esc(art.source)}</div>`:''}
-          ${art.is_match?`<div class="ticker-meta">Rencontre : ${esc(betproParisFixtureTime(art._turfRaceId?art.published:art.event_start_at||art.start_time||art.commence_time))}</div>`:dateStr?`<div class="ticker-meta">Publié le ${esc(dateStr)} (Paris)</div>`:''}
+          ${art.is_match?`<div class="ticker-meta">${['boxing','mma'].includes(art.sport)?'Affiche du catalogue (date à confirmer)':'Rencontre'} : ${esc(betproParisFixtureTime(art._turfRaceId?art.published:art.event_start_at||art.start_time||art.commence_time))}</div>`:dateStr?`<div class="ticker-meta">Publié le ${esc(dateStr)} (Paris)</div>`:''}
           ${art.is_match&&!art._turfRaceId?betproTvSlot(art):''}
           ${marketLine}
           ${newsInsight}
