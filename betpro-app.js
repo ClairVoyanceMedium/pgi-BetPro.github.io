@@ -5110,7 +5110,7 @@ function setBetProEngine(engine){
   document.getElementById('live-switch-classic')?.classList.toggle('on',isClassic);
   document.getElementById('live-switch-benter')?.classList.toggle('on',!isClassic);
   const label=document.getElementById('scan-engine-indicator');
-  if(label)label.textContent=isClassic?'Mode Classique sélectionné : consensus bookmakers, sans Benter.':'Mode Benter sélectionné : règles et filtres scientifiques du système existant.';
+  if(label)label.textContent=isClassic?'Mode Classique : cotes avant-match. Les matchs en cours figurent dans Matchs Live / À venir.':'Mode Benter sélectionné : règles et filtres scientifiques du système existant.';
   const liveLabel=document.getElementById('live-engine-explanation');
   if(liveLabel)liveLabel.textContent=isClassic?'Direct : résultats et statistiques confirmés, sans mélanger le calendrier des rencontres. Analyse in-play indépendante du scan Classique.':'Direct : résultats et statistiques confirmés, analyse in-play indépendante du moteur Benter historique.';
   if(document.getElementById('s-live')?.classList.contains('on')){loadLive();loadUpcoming();}
@@ -5253,7 +5253,7 @@ function betproClassicIsActionable(match,now=Date.now()){
 async function doClassicScan(){
   setBetProEngine('classic');
   const seq=++betProClassicScanSeq,btn=document.getElementById('scan-classic-btn'),cnt=document.getElementById('scan-classic-res');if(!cnt||!btn)return;
-  btn.disabled=true;document.getElementById('scan-classic-txt').textContent='SCAN LIVE CLASSIQUE';
+  btn.disabled=true;document.getElementById('scan-classic-txt').textContent='SCAN CLASSIQUE · AVANT-MATCH';
   cnt.innerHTML='<div class="ls"><div class="sp"></div><p>Récupération des rencontres et comparaison des bookmakers internationaux…</p></div>';
   try{
     const dateParams=getScanDateParams(),selected=liveSportFilter==='all'?['all']:liveSportFilter.split(',').filter(Boolean);
@@ -5298,12 +5298,12 @@ async function doClassicScan(){
       events.length===0&&d.quota_blocked?'Budget de crédits Odds API protégé. Les appels supplémentaires sont suspendus.':
       events.length===0&&missingProvider.length?'Aucune compétition active chez le fournisseur de cotes pour : '+missingProvider.join(', ')+'.':'';
     const warning=issue?'<div class="warn" style="margin-bottom:11px">'+esc(issue)+'</div>':'';
-    const warn='<div class="classic-subtext" style="margin-bottom:12px">Période : '+esc(betproScanDatePeriodLabel(dateParams))+'. Analyse indépendante de Benter : consensus de bookmakers, sans garantie de victoire. Si les cotes manquent, un rattrapage ciblé peut utiliser des crédits Odds API dans les limites prévues.</div>'+warning;
+    const warn='<div class="classic-subtext" style="margin-bottom:12px">Période : '+esc(betproScanDatePeriodLabel(dateParams))+'. Cotes avant-match, comparaison de plusieurs bookmakers ; aucune garantie de victoire.</div><div style="margin:0 0 15px"><button type="button" class="btn bp" onclick="go(\'live\')">Voir les matchs réellement en direct</button></div>'+warning;
     betproRememberScan('Classique',events);
-    cnt.innerHTML=`<div class="sbar"><span style="color:#dccaff;font-weight:800">SCAN LIVE CLASSIQUE</span><span>${events.length} cote(s) exploitable(s) · ${Math.max(0,identified-events.length)} rencontre(s) sans marché exploitable</span><span style="margin-left:auto">${esc(betproClassicDate(d.generated_at))}</span></div>`+warn+(events.length?'<div class="opp-grid">'+events.map(betproClassicCard).join('')+'</div>':'<div class="empty"><div class="empty-t">Aucune cote exploitable actuellement. '+identified+' rencontre(s) enregistrée(s), mais aucun marché assez fiable pour une carte de pari. Les rencontres ne sont pas présentées comme des paris.</div></div>');
+    cnt.innerHTML=`<div class="sbar"><span style="color:#dccaff;font-weight:800">SCAN CLASSIQUE · AVANT-MATCH</span><span>${events.length} rencontre(s) avec cotes fiables · ${Math.max(0,identified-events.length)} sans cote suffisamment récente</span><span style="margin-left:auto">${esc(betproClassicDate(d.generated_at))}</span></div>`+warn+(events.length?'<div class="opp-grid">'+events.map(betproClassicCard).join('')+'</div>':'<div class="empty"><div class="empty-t">Aucune cote avant-match suffisamment récente et recoupée. '+identified+' rencontre(s) enregistrée(s). Consultez le direct pour les matchs effectivement en cours ; les anciennes cotes ne sont jamais présentées comme actuelles.</div></div>');
     betproEnhanceScanFollow('scan-classic-res',events,'Classique');
   }catch(e){if(seq===betProClassicScanSeq)cnt.innerHTML='<div class="warn">Scan Classique indisponible : '+esc(e?.message||String(e))+'</div>';}
-  finally{if(seq===betProClassicScanSeq){btn.disabled=false;document.getElementById('scan-classic-txt').textContent='SCAN LIVE CLASSIQUE';}}
+  finally{if(seq===betProClassicScanSeq){btn.disabled=false;document.getElementById('scan-classic-txt').textContent='SCAN CLASSIQUE · AVANT-MATCH';}}
 }
 // Les fonctions Benter d'origine sont conservées intégralement et isolées.
 async function loadLive(){if(betProActiveEngine==='benter')return loadLiveBenter();return loadLiveClassic();}
