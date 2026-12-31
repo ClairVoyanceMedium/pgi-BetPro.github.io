@@ -3236,7 +3236,7 @@ function betproFindSportOptions(resetLeague=false){
  league.replaceChildren(leagueFragment);
  league.value=eligible.some(x=>x.key===previousLeague)?previousLeague:'all';
  const note=document.getElementById('betpro-find-sports-count');
- if(note)note.textContent=eligible.length?'Catalogue de cotes : '+eligible.length+' compétition(s) dans votre sélection. Le calendrier complète les rencontres sans cote.':'Aucune compétition cotée active pour ce sport ; le calendrier peut néanmoins contenir des rencontres.';
+ if(note)note.textContent=eligible.length?'Catalogue de cotes : '+eligible.length+' compétition(s) dans votre sélection. Seules les cartes vérifiées sont affichées.':'Aucune carte vérifiée pour ce sport pour le moment.';
  syncBetProFindMarkets();
  betproFindSyncQuickSport();
 }
@@ -9926,7 +9926,7 @@ function tickerHasFrenchArticleTitle(art){
   if(art.is_match){
     if(art.calendar_only||art.schedule_conflict||['conflicting','calendar_unconfirmed'].includes(art.schedule_status))return false;
     if(/^(boxing|mma)(?:_|$)/i.test(String(art.sport_key||art.sport||''))&&art.official_schedule_confirmed!==true)return false;
-    return true;
+    return art.official_schedule_confirmed===true||betproTickerVerifiedFavorite(art);
   }
   if(betproTickerEditorialExtraValid(art))return true;
   // Google Actualités fournit déjà des titres en français : aucune traduction AI
@@ -10771,7 +10771,7 @@ function tickerArticleRelatedMatch(article,allItems){
  if(title.length<12)return null;
  const now=Date.now(),unique=new Set(),candidates=[];
  for(const item of allItems||[]){
-  if(!item?.is_match||tickerCategory(item.sport)!==sport||!item.home_name||!item.away_name)continue;
+  if(!item?.is_match||!tickerHasFrenchArticleTitle(item)||!betproTickerVerifiedFavorite(item)||tickerCategory(item.sport)!==sport||!item.home_name||!item.away_name)continue;
   const kickoff=Date.parse(item.event_start_at||'');
   if(!Number.isFinite(kickoff)||kickoff<=now+120000||kickoff>now+72*3600000)continue;
   const key=String(item.event_id||[item.home_name,item.away_name,item.event_start_at].join('|'));
@@ -10780,7 +10780,7 @@ function tickerArticleRelatedMatch(article,allItems){
   const home=tickerArticleTeamInTitle(title,item.home_name);
   const away=tickerArticleTeamInTitle(title,item.away_name);
   if(rawSport==='psg'&&!(/paris saint germain|paris sg|\bpsg\b/i.test(tickerArticleNameKey(item.home_name))||/paris saint germain|paris sg|\bpsg\b/i.test(tickerArticleNameKey(item.away_name))))continue;
-  if(home||away)candidates.push({item,matchCount:Number(home)+Number(away)});
+  if(home&&away)candidates.push({item,matchCount:2});
  }
  if(!candidates.length)return null;
  const highest=Math.max(...candidates.map(x=>x.matchCount));
@@ -10855,7 +10855,7 @@ function betproTickerMatchActions(match,displayTitle){
 }
 function tickerArticleRecommendationHtml(article,fixtures,relatedMatch){
  const match=relatedMatch===undefined?tickerArticleRelatedMatch(article,fixtures):relatedMatch;
- if(!match)return '';
+ if(!match||!tickerHasFrenchArticleTitle(match)||!betproTickerVerifiedFavorite(match))return '';
  const kickoff=Date.parse(match.event_start_at),now=Date.now();
  const consensus=match.market_consensus;
  const observed=Date.parse(consensus?.last_odds_at||'');
@@ -10864,14 +10864,15 @@ function tickerArticleRecommendationHtml(article,fixtures,relatedMatch){
   &&Number(consensus.probability)>0&&Number(consensus.probability)<1
   &&Number.isFinite(observed)&&observed<=now+30000&&now-observed>=0&&now-observed<=maxAge;
  const recommendation=verified?tickerMatchMarketHtml(match):'';
+ if(!recommendation)return '';
  const statistical=tickerHistoricalHtml(match);
  const when=betproParisFixtureTime(match.event_start_at);
  return '<div class="ticker-news-related">'+
-  '<div class="ticker-news-related-label">'+(recommendation||statistical?'ANALYSE BETPRO · RENCONTRE ASSOCIÉE':'RENCONTRE ASSOCIÉE · SANS SIGNAL VÉRIFIÉ')+'</div>'+
+  '<div class="ticker-news-related-label">'+'ANALYSE BETPRO · RENCONTRE ASSOCIÉE'+'</div>'+
   '<div class="ticker-news-related-match">'+betproFixtureTitle(match.home_name,match.away_name,match.sport_key||match.sport,'contre')+' · '+esc(when)+'</div>'+
-  (recommendation||statistical||'<div class="ticker-news-related-note">Aucune estimation chiffrée vérifiée disponible.</div>')+(recommendation?statistical:'')+
+  recommendation+statistical+
   betproOutsiderBadge(betproOutsiderMarket(match))+
-  '<div class="ticker-news-related-note">Association fondée sur l’équipe citée. L’article ne valide ni le pronostic ni la rentabilité de la mise. Vérifier les cotes et les compositions avant toute décision.</div>'+
+  '<div class="ticker-news-related-note">Association fondée sur les deux adversaires cités. L’article ne valide ni le pronostic ni la rentabilité de la mise. Vérifier les cotes et les compositions avant toute décision.</div>'+
  '</div>';
 }
 
@@ -10909,6 +10910,7 @@ function betproTickerRenderNow(news,sportPayload,loadSequence,persistSnapshot=fa
     const source = document.getElementById('ticker-source');
     if (!inner) return;
 
+    news=news.filter(item=>!item?.is_match||tickerHasFrenchArticleTitle(item));
     const sportCategories = new Set(news.filter(item => !['turf','psg'].includes(tickerCategory(item.sport))).map(item => tickerCategory(item.sport)));
     const hasTurf = news.some(item => tickerCategory(item.sport) === 'turf');
     const degraded = !!sportPayload.meta?.degraded;
@@ -11020,7 +11022,7 @@ ${blocks}`}]
         }).finally(()=>{if(tickerTranslateJobs.get(key)===work)tickerTranslateJobs.delete(key);});
       }
     }
-    const insightFixtures=[...(sportPayload?.items||[]),...news.filter(x=>x?.is_match)];
+    const insightFixtures=[...(sportPayload?.items||[]),...news.filter(x=>x?.is_match)].filter(x=>x?.is_match&&tickerHasFrenchArticleTitle(x)&&betproTickerVerifiedFavorite(x));
     const renderItem = (art) => {
       const style = getTickerStyle(art.sport||'');
       const label = art._label || TICKER_LABELS[tickerCategory(art.sport)] || '🏆 SPORT';
