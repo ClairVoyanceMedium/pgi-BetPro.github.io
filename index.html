@@ -5499,7 +5499,7 @@ main.mn:has(#s-chat.on){min-width:0;width:calc(100% - var(--fw));max-width:1120p
     </div>
   </div>
 </div>
-<script defer src="./betpro-app.js?v=20270101-tennis-recommandations-v2"></script>
+<script defer src="./betpro-app.js?v=20270101-diffusion-v3"></script>
 <script defer src="./betpro-psg-logos.js?v=20270101-psg-crests-v4"></script>
 <script defer src="./betpro-match-expert-live.js?v=20261213-live-expert-v7"></script>
 <script>
@@ -5591,7 +5591,7 @@ function fixture(id,m,empty){const root=el(id);
  root.dataset.fixtureKey=key;root.replaceChildren();
 const line=text('div','bp-psg-teamline','');line.append(team(m.home,m.home_logo,m,'home'),text('span','bp-psg-versus','VS'),team(m.away,m.away_logo,m,'away'));
 const dt=new Date(m.start),day=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dt),hour=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(dt);
-const meta=text('div','bp-psg-meta','');meta.append(text('span','bp-psg-day',day),text('strong','bp-psg-time',m.date_only?'À confirmer':hour));const tv=text('div','bp-psg-tv','');tv.append(text('span','bp-psg-tv-label','TV :'),text('span','',m.channel||'diffusion française à confirmer'));meta.append(tv);if(id==='bp-psg-next'&&m.competition)meta.append(text('span','bp-psg-comp',m.competition+(m.round?' · '+m.round:'')));if(m.tv_source)meta.title='Source TV : '+m.tv_source;const action=text('button','btn bs bp-psg-expert','Analyser avec le Chat Expert');action.type='button';action.setAttribute('aria-label','Analyser '+m.home+' contre '+m.away+' avec le Chat Expert');action.addEventListener('click',()=>analyzePsgFixture(m));root.append(line,meta);if(!m.date_only&&!m.opponent_pending)root.append(action);else root.append(text('small','bp-psg-comp','Analyse disponible après confirmation de l’adversaire et de l’horaire.'));}
+const meta=text('div','bp-psg-meta','');meta.append(text('span','bp-psg-day',day),text('strong','bp-psg-time',m.date_only?'À confirmer':hour));const tv=text('div','bp-psg-tv','');tv.append(text('span','bp-psg-tv-label','TV :'),text('span','betpro-tv-text','Chaîne non confirmée'));const tvInfo=typeof betproTvInfo==='function'?betproTvInfo({...m,sport:'soccer',country:'France'}):null;if(tvInfo){tv.dataset.betproTv=encodeURIComponent(JSON.stringify(tvInfo));betproTvDisplay(tv,betproTvInitial(tvInfo));}else if(m.channel&&m.tv_source)tv.querySelector('.betpro-tv-text').textContent=m.channel;meta.append(tv);if(id==='bp-psg-next'&&m.competition)meta.append(text('span','bp-psg-comp',m.competition+(m.round?' · '+m.round:'')));if(m.tv_source)meta.title='Source TV : '+m.tv_source;const action=text('button','btn bs bp-psg-expert','Analyser avec le Chat Expert');action.type='button';action.setAttribute('aria-label','Analyser '+m.home+' contre '+m.away+' avec le Chat Expert');action.addEventListener('click',()=>analyzePsgFixture(m));root.append(line,meta);if(!m.date_only&&!m.opponent_pending)root.append(action);else root.append(text('small','bp-psg-comp','Analyse disponible après confirmation de l’adversaire et de l’horaire.'));}
 
 function currentSeason(){const d=new Date();return d.getUTCFullYear()-(d.getUTCMonth()<6?1:0);}
 function validRank(r){return r&&Number.isInteger(Number(r.rank))&&Number(r.rank)>0&&r.points!=null&&Number.isFinite(Number(r.points))&&Number(r.points)>=0;}
