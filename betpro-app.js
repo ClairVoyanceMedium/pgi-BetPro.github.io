@@ -145,7 +145,7 @@ function betproParisFixtureTime(value){
 function betproParisMatchTime(m){return betproParisFixtureTime(m?.start_time||m?.commence_time||m?.event_start_at||m?.startTime||m?.race_time||m?.raceTime);}
 
 /* Ligne TV non bloquante, cache journalier mutualisé et données de diffusion vérifiées. */
-const betproTvCache=new Map(),betproTvPending=new Map(),betproTvLocalTimes=new Set();
+const betproTvCache=new Map(),betproTvPending=new Map(),betproTvLocalTimes=new Set(),betproTvLongTimes=new Set();
 // Programmations officielles par affiche et horaire, jamais une chaîne supposée par compétition.
 // Le programme quotidien plus précis prend le relais ; aucune correspondance après un changement d'horaire.
 const betproTvOfficialFixtures=[
@@ -181,7 +181,25 @@ function betproTvInfo(m){
  const name=x=>typeof x==='string'?x.trim():String(x?.displayName||x?.name||'').trim();
  const start=m?.start_time||m?.commence_time||m?.event_start_at||m?.startTime||m?.start||m?.race_time;
  const home=name(m?.home_name||m?.home_team||m?.home),away=name(m?.away_name||m?.away_team||m?.away);
- return{home,away,start,sport:String(m?.sport_key||m?._sport||m?.sport||''),country:String(m?.country||betproLeagueCountry(m)||''),broadcasts:Array.isArray(m?.tv_broadcasts)?m.tv_broadcasts:Array.isArray(m?.broadcasts)?m.broadcasts:[],channel:m?.channel||null,tv_source:m?.tv_source||null,date_only:!!m?.date_only,opponent_pending:!!m?.opponent_pending};
+ return{home,away,start,sport:String(m?.sport_key||m?._sport||m?.sport||''),country:String(m?.country||betproLeagueCountry(m)||''),competition:String(m?.competition||m?.sport_title||m?.league||''),broadcasts:Array.isArray(m?.tv_broadcasts)?m.tv_broadcasts:Array.isArray(m?.broadcasts)?m.broadcasts:[],channel:m?.channel||null,tv_source:m?.tv_source||null,date_only:!!m?.date_only,opponent_pending:!!m?.opponent_pending};
+}
+function betproTvCompetition(m){
+ const key=String(m.sport||'').toLowerCase(),label=betproTvNorm(m.competition||'');
+ const direct={soccer_france_ligue_one:'ligue-1',soccer_france_ligue_two:'ligue-2',soccer_uefa_champs_league:'ligue-des-champions',soccer_epl:'premier-league',soccer_efl_champ:'championship',soccer_spain_la_liga:'liga',soccer_italy_serie_a:'serie-a',soccer_portugal_primeira_liga:'liga-portugal',soccer_saudi_arabia_pro_league:'saudi-pro-league',basketball_nba:'nba',basketball_euroleague:'euroligue',basketball_france_pro_a:'betclic-elite',americanfootball_nfl:'nfl',americanfootball_ncaaf:'ncaa-football',icehockey_nhl:'nhl',tennis_atp:'atp',tennis_wta:'wta',rugbyunion_top14:'top-14'};
+ if(direct[key])return direct[key];
+ const map={'ligue 1':'ligue-1','ligue 1 mcdonald s':'ligue-1','ligue 2':'ligue-2','ligue 2 bkt':'ligue-2','ligue des champions':'ligue-des-champions','uefa champions league':'ligue-des-champions','champions league':'ligue-des-champions','premier league':'premier-league','english premier league':'premier-league','championship':'championship','efl championship':'championship','la liga':'liga','liga':'liga','serie a':'serie-a','italian serie a':'serie-a','primeira liga':'liga-portugal','championnat du portugal':'liga-portugal','saudi pro league':'saudi-pro-league','betclic elite':'betclic-elite','euroleague':'euroligue','euroligue':'euroligue','nba':'nba','nfl':'nfl','nhl':'nhl','top 14':'top-14','pro d2':'pro-d2','ligue butagaz energie':'ligue-butagaz','circuit atp':'atp','circuit wta':'wta'};
+ const cs=map[label];if(cs==='ligue-des-champions'&&/basket|handball|volley/i.test(key))return '';if(cs==='championship'&&!/soccer|football/i.test(key))return '';return cs||'';
+}
+function betproTvSeasonPick(guide,m){
+ if(!guide?.ok||!m.home||!m.away||m.opponent_pending)return null;
+ const date=frenchDateStrClient(new Date(m.start)),day=Date.parse(date+'T12:00:00Z');
+ if(!Number.isFinite(day))return null;
+ const pair=v=>{const p=String(v.name||'').split(/\s+(?:-|–|—|vs\.?|contre|\/)\s+/i);return p.length===2&&((betproTvTeam(p[0],m.home)&&betproTvTeam(p[1],m.away))||(betproTvTeam(p[0],m.away)&&betproTvTeam(p[1],m.home)));};
+ const exact=guide.listings.filter(v=>v.kind==='exact'&&(!m.date_only?betproTvMatch(v,m):pair(v)&&frenchDateStrClient(new Date(v.start))===date));
+ const approx=guide.listings.filter(v=>v.kind==='weekend'&&pair(v)&&Math.abs(Date.parse(v.date+'T12:00:00Z')-day)<=86400000);
+ const picked=exact.length?exact:approx.length===1?approx:[];
+ const channels=[...new Set(picked.map(v=>String(v.channel||'').trim()).filter(Boolean))].slice(0,4);
+ return channels.length?{channels,country:'France',source:guide.source||'TVSports · calendrier de la compétition',url:guide.url,weekend:!exact.length}:null;
 }
 function betproTvSlot(m){
  const info=betproTvInfo(m);
@@ -189,10 +207,11 @@ function betproTvSlot(m){
  return '<div class="betpro-tv-line" style="display:flex;align-items:flex-start;gap:6px;font-size:11px;color:var(--mu);margin:4px 0;line-height:1.45" data-betpro-tv="'+esc(encodeURIComponent(JSON.stringify(info)))+'"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="m8 2 4 4 4-4M9 22h6"/></svg><span class="betpro-tv-text">Diffusion TV : non confirmée</span></div>';
 }
 async function betproTvRead(path,local=false){
- const hit=betproTvCache.get(path),now=Date.now();if(hit&&hit.until>now)return hit.data;
+ const hit=betproTvCache.get(path),now=Date.now(),season=path.startsWith('/api/tv/competition?'),date=path.match(/[?&]date=(\d{4}-\d{2}-\d{2})/)?.[1],far=date&&Date.parse(date+'T12:00:00Z')-now>8*86400000;if(hit&&hit.until>now)return hit.data;
  if(betproTvPending.has(path))return betproTvPending.get(path);
  if(local){const stamp=Math.floor(now/1800000);for(const k of betproTvLocalTimes)if(!k.startsWith(stamp+'|'))betproTvLocalTimes.delete(k);const id=stamp+'|'+path;if(!betproTvLocalTimes.has(id)&&betproTvLocalTimes.size>=5)return null;betproTvLocalTimes.add(id);}
- const job=betproTvQueue.then(async()=>{let data=null;try{data=await api(path,'GET',null,{timeoutMs:10000});}catch(_){}if(betproTvCache.size>=24)betproTvCache.delete(betproTvCache.keys().next().value);betproTvCache.set(path,{until:Date.now()+(data?.ok?1800000:300000),data});return data;});
+ if(far&&!local){const stamp=Math.floor(now/1800000);for(const k of betproTvLongTimes)if(!k.startsWith(stamp+'|'))betproTvLongTimes.delete(k);const id=stamp+'|'+path;if(!betproTvLongTimes.has(id)&&betproTvLongTimes.size>=10)return null;betproTvLongTimes.add(id);}
+ const job=betproTvQueue.then(async()=>{let data=null;try{data=await api(path,'GET',null,{timeoutMs:10000});}catch(_){}if(betproTvCache.size>=64)betproTvCache.delete(betproTvCache.keys().next().value);const ttl=season||far?(data?.ok?3600000:1800000):(data?.ok?1800000:300000);betproTvCache.set(path,{until:Date.now()+ttl,data});return data;});
  betproTvQueue=job.catch(()=>null);betproTvPending.set(path,job);
  try{return await job;}finally{betproTvPending.delete(path);}
 }
@@ -236,7 +255,7 @@ function betproTvPreferFrench(official,guide){
 function betproTvInitial(m){
  const official=betproTvOfficial(m);
  if(official)return official;
- if(m.channel&&m.tv_source&&!m.date_only&&!m.opponent_pending&&!/à confirmer|non confirmée|non confirmé/i.test(m.channel)){
+ if(m.channel&&m.tv_source&&!m.opponent_pending&&!/^(?:à confirmer|non confirmée|non confirmé)$/i.test(String(m.channel).trim())){
   return {channels:[String(m.channel)],country:'France',source:String(m.tv_source)};
  }
  return betproTvPickLocal(m.broadcasts,m.country);
@@ -245,19 +264,29 @@ function betproTvDisplay(el,picked){
  const label=el.querySelector('.betpro-tv-text')||el,psg=el.classList.contains('bp-psg-tv');
  const prefix=psg?'':'Diffusion TV ('+(picked?.country||'France')+') : ';
  label.textContent=picked?prefix+picked.channels.join(' · ')+(psg&&picked.country!=='France'?' ('+picked.country+')':''):(psg?'Chaîne non confirmée':'Diffusion TV : non confirmée');
- el.title=picked?'Source : '+picked.source+(picked.url?' · '+picked.url:'')+(picked.country==='France'?'':' · disponibilité en France non confirmée'):'Aucun diffuseur confirmé pour cette rencontre.';
+ el.title=picked?'Source : '+picked.source+(picked.url?' · '+picked.url:'')+(picked.weekend?' · date/horaire de diffusion à confirmer':'')+(picked.country==='France'?'':' · disponibilité en France non confirmée'):'Aucun diffuseur confirmé pour cette rencontre.';
 }
 async function betproTvPaint(el){
  if(el.dataset.tvBusy==='1')return;el.dataset.tvBusy='1';
  const binding=el.dataset.betproTv;
  try{
   const m=JSON.parse(decodeURIComponent(binding)),time=Date.parse(m.start||'');
-  if(!Number.isFinite(time)||m.date_only||m.opponent_pending){betproTvDisplay(el,null);return;}
+  if(!Number.isFinite(time)||m.opponent_pending){betproTvDisplay(el,null);return;}
   const initial=betproTvInitial(m);if(initial)betproTvDisplay(el,initial);
-  if(Math.abs(time-Date.now())>7*86400000){if(!initial)betproTvDisplay(el,null);return;}
-  const date=frenchDateStrClient(new Date(time)),guide=await betproTvRead('/api/tv/schedule?date='+enc(date));
-  let picked=betproTvPreferFrench(initial?.country==='France'?initial:null,betproTvFrenchChannels(guide,m))||initial;
-  if((!picked||picked.country!=='France')&&m.sport&&el.isConnected){
+  const delta=time-Date.now();if(delta< -7*86400000||delta>365*86400000){if(!initial)betproTvDisplay(el,null);return;}
+  const date=frenchDateStrClient(new Date(time)),competition=betproTvCompetition(m);
+  let picked=initial;
+  // Le calendrier de saison contient déjà des affiches à plusieurs mois ; le programme daté plus précis reste prioritaire.
+  if(competition&&delta>=0){
+    const schedule=await betproTvRead('/api/tv/competition?competition='+enc(competition));
+    const seasonal=betproTvSeasonPick(schedule,m);
+    if(seasonal){const preferred=betproTvPreferFrench(picked?.country==='France'?picked:null,seasonal.channels);picked=preferred===picked?picked:seasonal;}
+  }
+  if(!m.date_only){
+    const guide=await betproTvRead('/api/tv/schedule?date='+enc(date));
+    picked=betproTvPreferFrench(picked?.country==='France'?picked:null,betproTvFrenchChannels(guide,m))||picked;
+  }
+  if(!m.date_only&&(!picked||picked.country!=='France')&&m.sport&&el.isConnected){
    const local=await betproTvRead('/api/tv/local?date='+enc(date)+'&sport='+enc(m.sport),true);
    const rows=(local?.listings||[]).filter(x=>betproTvMatch(x,m)).flatMap(x=>x.channels||[]);
    picked=betproTvPickLocal([...(m.broadcasts||[]),...rows],m.country)||picked;
@@ -272,12 +301,13 @@ function betproTvRegister(root){
 }
 function betproTvInit(){
  if(betproTvMutation)return;
- if('IntersectionObserver' in window)betproTvObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){betproTvObserver.unobserve(e.target);void betproTvPaint(e.target);}},{rootMargin:'100px'});
+ if('IntersectionObserver' in window)betproTvObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){if(Date.now()-Number(e.target.dataset.tvCheckedAt||0)>=300000)void betproTvPaint(e.target);}},{rootMargin:'100px'});
  const root=document.body;if(!root)return;
  betproTvMutation=new MutationObserver(records=>{for(const r of records)for(const e of r.addedNodes)betproTvRegister(e);});
  betproTvMutation.observe(root,{childList:true,subtree:true});betproTvRegister(root);
- // Ne renouvelle que les lignes visibles ; cache commun et aucun appel de cotes.
- const refreshVisible=()=>{if(document.hidden)return;for(const el of root.querySelectorAll('[data-betpro-tv]')){const r=el.getBoundingClientRect();if(r.width&&r.height&&r.bottom>=-100&&r.top<=innerHeight+100&&Date.now()-Number(el.dataset.tvCheckedAt||0)>=300000)void betproTvPaint(el);}};
+ // Toutes les cartes de la rubrique ouverte sont réexaminées en rotation, même hors écran, sans appels de cotes.
+ let cursor=0;
+ const refreshVisible=()=>{if(document.hidden)return;const candidates=[...root.querySelectorAll('[data-betpro-tv]')].filter(el=>{const r=el.getBoundingClientRect();return r.width&&r.height;});const due=el=>Date.now()-Number(el.dataset.tvCheckedAt||0)>=300000&&el.dataset.tvBusy!=='1';for(const el of candidates){const r=el.getBoundingClientRect();if(r.bottom>=-100&&r.top<=innerHeight+100&&due(el))void betproTvPaint(el);}if(!candidates.length)return;for(let j=0;j<Math.min(8,candidates.length);j++){const el=candidates[(cursor+j)%candidates.length];if(due(el))void betproTvPaint(el);}cursor=(cursor+8)%candidates.length;};
  setInterval(refreshVisible,300000);document.addEventListener('visibilitychange',refreshVisible);
  window.BetProTv={info:betproTvInfo,initial:betproTvInitial,display:betproTvDisplay,register:betproTvRegister};
 }
