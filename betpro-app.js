@@ -940,17 +940,114 @@ function betproTennisDirectFixtures(feed, dateParams, now=Date.now()){
  }
  return {matches:out,stamp};
 }
-function betproTennisDirectCard(m){
- const period=Number(m.period);
- const label=Number.isInteger(period)&&period>0&&period<=5?'Set '+period:'En cours';
- return '<div class="betpro-real-live-card" data-sport-key="tennis" data-tennis-fixture="'+esc(String(m.fixture_id))+'">'+
- '<div class="betpro-real-live-head"><span class="betpro-real-live-flag">EN DIRECT</span><span>Tennis · '+esc(String(m.competition||'Tournoi'))+'</span><span class="betpro-real-live-clock">'+esc(label)+'</span></div>'+
- '<div class="betpro-real-live-body"><div class="betpro-real-live-name">'+betproFixtureTitle(m.home,m.away,'tennis')+'</div>'+
- '<div class="betpro-real-live-score">'+betproLiveTennisScoreHtml(m)+'</div>'+
- '<div class="betpro-real-live-meta"><span>Source : ESPN</span><span>Disponibilité PIWI247 non confirmée</span></div>'+
- '<div class="betpro-real-live-actions"><button type="button" class="copy-btn" onclick="copyTeamNames(this)" data-home="'+esc(m.home)+'" data-away="'+esc(m.away)+'">'+BETPRO_COPY_ICON_HTML+' Copier</button></div>'+
- '</div></div>';
+// Tennis: only match-state signals supported by independent completed-match history.
+// Train June–September 2026; untouched October–November 2026 holdout.
+// 5,121 unique completed best-of-three singles (ESPN), retired/walkover excluded.
+// Men's margin model underperformed its simpler baseline; retain aggregate rate.
+// Never describe these historical frequencies as calibrated live probabilities.
+const BETPRO_TENNIS_HISTORICAL={
+ 'womens-singles':{
+   dominant:{trainWins:782,trainN:902,testWins:326,testN:368},
+   clear:{trainWins:883,trainN:1120,testWins:309,testN:387},
+   tight:{trainWins:420,trainN:548,testWins:159,testN:191}},
+ 'mens-singles':{
+   all:{trainWins:887,trainN:1112,testWins:392,testN:493}}
+};
+function betproTennisSetDone(h,a){
+ return Number.isInteger(h)&&Number.isInteger(a)&&h>=0&&a>=0&&
+ ((Math.max(h,a)===6&&Math.min(h,a)<=4)||(Math.max(h,a)===7&&[5,6].includes(Math.min(h,a))));
 }
+function betproTennisDirectSignal(m){
+ const t=m?.tennis,kind=t?.match_type,sets=t?.sets;
+ if(!m||m.source!=='espn'||!betproLiveIsActive(m)||Number(t?.best_of)!==3||
+  !['womens-singles','mens-singles'].includes(kind)||Number(m.period)!==2||
+  !Array.isArray(sets)||sets.length!==2)return null;
+ const first=sets[0],current=sets[1];
+ if(!betproTennisSetDone(first?.home,first?.away)||
+  !Number.isInteger(current?.home)||!Number.isInteger(current?.away)||
+  current.home<0||current.away<0||current.home>6||current.away>6||
+  betproTennisSetDone(current.home,current.away)||
+  (current.home===6&&current.away===6))return null;
+ const side=first.home>first.away?'home':'away',opp=side==='home'?'away':'home';
+ // The current set cannot contradict the completed first-set signal.
+ // Match history only calibrates the boundary after set 1, not later point states.
+ if(current[side]<current[opp])return null;
+ const margin=Math.abs(first.home-first.away);
+ const group=kind==='mens-singles'?'all':margin>=4?'dominant':Math.max(first.home,first.away)===6?'clear':'tight';
+ const h=BETPRO_TENNIS_HISTORICAL[kind][group];
+ const rate=h.trainWins/h.trainN,holdout=h.testWins/h.testN;
+ if(h.testN<100||rate<.75||holdout<.75)return null;
+ return {side,player:m[side],rate,holdout,trainWins:h.trainWins,trainN:h.trainN,testWins:h.testWins,testN:h.testN,
+  first,current,kind,group};
+}
+function betproTennisDirectCard(m,engine,provided){
+ const s=provided||betproTennisDirectSignal(m);if(!s)return '';
+ const pct=v=>(v*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %';
+ const description='Le premier set est terminé et gagné par '+s.player+'. Le score du deuxième set ne contredit pas cette tendance. Le taux historique est calculé à la fin du premier set, et ne constitue pas une probabilité en temps réel.';
+ const reasons='Historique ESPN : '+s.trainWins+' victoires sur '+s.trainN+' matchs comparables (juin à septembre 2026). Test indépendant : '+s.testWins+' sur '+s.testN+' (octobre et novembre 2026), soit '+pct(s.holdout)+'.';
+ return `<div class="dir-card dir-watch" data-engine="${esc(engine)}" data-sport-key="tennis" data-tier="moderate" data-tennis-fixture="${esc(String(m.fixture_id))}" role="button" tabindex="0" aria-expanded="false" onclick="betproClassicToggleCard(this,event)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();betproClassicToggleCard(this,event)}">
+ <div class="dir-banner"><span style="font-size:10px;font-weight:700">TENDANCE VICTOIRE</span><span style="margin-left:auto;font-family:var(--mo);font-weight:700;color:var(--am)">${esc(pct(s.rate))}</span><span style="font-size:9px;color:var(--am);margin-left:4px">fréquence historique</span></div>
+ <div class="dir-body"><div class="dir-match">${betproFixtureTitle(m.home,m.away,'tennis')}</div>
+ <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px"><span class="bdg bsp">${esc(m.competition||'Tournoi')}</span><span class="bdg blv">EN DIRECT · SET 2</span></div>
+ <div class="dir-sel"><span class="dir-sel-name">Victoire envisagée : ${esc(s.player)}</span></div>
+ ${betproLiveTennisScoreHtml(m)}
+ <div style="font:500 10px var(--mo);color:#cbd6e9;margin-top:5px">Signal sportif · Cote live PIWI247 non confirmée</div>
+ </div><div class="dir-detail"><div style="font-size:11px;line-height:1.55;color:#dce6f7"><strong>Pourquoi cette tendance ?</strong><p>${esc(description)}</p><p>${esc(reasons)}</p><p>Aucun taux de réussite live ni rendement de pari n'est garanti. Analyse commune tennis, distincte du modèle Benter et des cotes Classique.</p></div>
+ <div style="display:flex;justify-content:flex-end"><button class="copy-btn" onclick="event.stopPropagation();copyTeamNames(this)" data-home="${esc(m.home)}" data-away="${esc(m.away)}">${BETPRO_COPY_ICON_HTML} Copier</button></div></div></div>`;
+}
+// Read the same ESPN public tennis scoreboard directly for the tennis-only scan.
+// Its complete match format is required to distinguish ATP/WTA singles and best-of-3.
+// Two GET requests only on manual scan; no odds credits, no other sport calls.
+function betproNormalizeTennisScoreboards(data,feedSport){
+ const out=[];
+ const num=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+ const display=c=>String(c?.athlete?.displayName||c?.athlete?.fullName||'').trim();
+ for(const event of data?.events||[]){
+  for(const group of event?.groupings||[]){
+   for(const game of group?.competitions||[]){
+    const status=game?.status?.type||{},kind=String(game?.type?.slug||group?.grouping?.slug||'');
+    if(status.state!=='in'||status.completed===true||!['mens-singles','womens-singles'].includes(kind))continue;
+    const id=String(game?.id||''),players=game.competitors||[],home=players.find(x=>x.homeAway==='home'),away=players.find(x=>x.homeAway==='away');
+    const hn=display(home),an=display(away);
+    if(!/^\d{1,12}$/.test(id)||players.length!==2||!hn||!an)continue;
+    const hs=home.linescores||[],as=away.linescores||[],sets=[];
+    for(let i=0;i<Math.min(5,Math.max(hs.length,as.length));i++){
+     const h=num(hs[i]?.value),a=num(as[i]?.value);
+     if(h===null||a===null)continue;
+     sets.push({home:h,away:a,home_tiebreak:num(hs[i]?.tiebreak),away_tiebreak:num(as[i]?.tiebreak)});
+    }
+    const sw={home:0,away:0};
+    for(const s of sets)if(betproTennisSetDone(s.home,s.away))sw[s.home>s.away?'home':'away']++;
+    const sport=kind==='womens-singles'?'tennis_wta':'tennis_atp';
+    out.push({source:'espn',sport,preferred:sport===feedSport,fixture_id:id,home:hn,away:an,competition:String(event?.name||'Tennis'),start_time:game.date||null,
+     status:'LIVE',status_label:String(status.shortDetail||status.detail||'En direct'),period:num(game.status?.period),is_live:true,
+     tennis:{match_type:kind,best_of:num(game.format?.regulation?.periods),sets,sets_won:sw}});
+   }
+  }
+ }
+ return out;
+}
+async function betproTennisDirectFeed(){
+ const date=new Date().toISOString().slice(0,10).replace(/-/g,'');
+ const tasks=['atp','wta'].map(async tour=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/tennis/'+tour+'/scoreboard?dates='+date,
+    {headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const d=await r.json();if(!Array.isArray(d?.events))throw Error('Format non reconnu');
+   return {ok:true,matches:betproNormalizeTennisScoreboards(d,'tennis_'+tour)};
+  }catch(_){return {ok:false,matches:[],warning:'Flux tennis '+tour+' indisponible'};}
+  finally{clearTimeout(timer);}
+ });
+ const results=await Promise.all(tasks),map=new Map();
+ for(const r of results)for(const m of r.matches){
+  const key=String(m.fixture_id),old=map.get(key);
+  if(!old||m.preferred&&!old.preferred)map.set(key,m);
+ }
+ return {ok:results.some(x=>x.ok),fetched_at:new Date().toISOString(),live_matches:[...map.values()],source_warnings:results.map(x=>x.warning).filter(Boolean)};
+}
+
 async function betproRunTennisDirectScan(engine){
  const classic=engine==='classic',btn=document.getElementById(classic?'scan-classic-btn':'scan-btn'),cnt=document.getElementById(classic?'scan-classic-res':'scan-res');
  const label=document.getElementById(classic?'scan-classic-txt':'scan-btn-txt'),ico=classic?null:document.getElementById('scan-btn-ico');
@@ -960,15 +1057,16 @@ async function betproRunTennisDirectScan(engine){
  if(ico)ico.innerHTML='<span class="scan-radar"></span>';
  cnt.innerHTML='<div class="ls"><div class="sp"></div><p>Vérification des rencontres de tennis en cours…</p></div>';
  try{
-  const dates=getScanDateParams(),feed=await api('/api/live','GET',null,{timeoutMs:23000,noCache:true});
+  const dates=getScanDateParams(),feed=await betproTennisDirectFeed();
   if(seq!==betproTennisDirectRun||liveSportFilter!=='tennis')return;
   const {matches,stamp}=betproTennisDirectFixtures(feed,dates);
-  const title='<div class="sbar"><span style="font-weight:800">TENNIS EN DIRECT</span><span>'+matches.length+' rencontre(s)</span><span style="margin-left:auto">'+esc(betproClassicDate(new Date(stamp).toISOString()))+'</span></div>';
-  if(!matches.length){
+  const recommendations=matches.map(m=>({m,s:betproTennisDirectSignal(m)})).filter(x=>x.s).sort((a,b)=>Math.min(b.s.rate,b.s.holdout)-Math.min(a.s.rate,a.s.holdout));
+  const title='<div class="sbar"><span style="font-weight:800">TENNIS EN DIRECT</span><span>'+recommendations.length+' recommandation(s) · '+matches.length+' rencontre(s) analysée(s)</span><span style="margin-left:auto">'+esc(betproClassicDate(new Date(stamp).toISOString()))+'</span></div>';
+  if(!recommendations.length){
    const unavailable=(feed.source_warnings||[]).some(w=>/tennis/i.test(String(w)));
-   cnt.innerHTML=title+'<div class="empty"><div class="empty-t">'+(unavailable?'Flux tennis momentanément indisponible.':'Aucune rencontre de tennis en direct avec score confirmé.')+'</div></div>';
+   cnt.innerHTML=title+'<div class="empty"><div class="empty-t">'+(unavailable?'Flux tennis momentanément indisponible.':'Aucune recommandation tennis étayée pour le moment.')+'</div></div>';
   }else{
-   cnt.innerHTML=title+'<div class="betpro-real-live-grid">'+matches.map(betproTennisDirectCard).join('')+'</div>';
+   cnt.innerHTML=title+'<div class="opp-grid">'+recommendations.map(x=>betproTennisDirectCard(x.m,engine,x.s)).join('')+'</div>';
   }
  }catch(e){if(seq===betproTennisDirectRun&&liveSportFilter==='tennis')cnt.innerHTML='<div class="empty"><div class="empty-t">Flux tennis momentanément indisponible.</div></div>';}
  finally{if(seq===betproTennisDirectRun){btn.disabled=false;btn.className=previousClass;label.textContent=previousLabel;if(ico)ico.innerHTML=previousIcon;}}
