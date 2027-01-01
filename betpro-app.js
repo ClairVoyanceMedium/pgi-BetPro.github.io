@@ -919,7 +919,63 @@ function buildBalancedScanCards(allDeduped, sportFilterVal) {
 let liveScanAbortController = null;
 let liveScanRunSequence = 0;
 
+
+// Tennis direct: separately query actual in-progress scoreboards, not pre-match odds.
+// No market recommendation, PIWI availability, or forecast is implied by these cards.
+let betproTennisDirectRun=0;
+function betproTennisDirectFixtures(feed, dateParams, now=Date.now()){
+ const stamp=Date.parse(feed?.fetched_at||'');
+ if(feed?.ok!==true||!Array.isArray(feed.live_matches)||!Number.isFinite(stamp)||stamp>now+30000||now-stamp>150000)throw Error('Flux tennis momentanément indisponible.');
+ const seen=new Set(),out=[];
+ for(const m of feed.live_matches){
+  if(!String(m?.sport||'').startsWith('tennis_')||m.source!=='espn'||!betproLiveIsActive(m))continue;
+  if(!betproScanDateMatches(m.start_time,dateParams))continue;
+  // ESPN can return the same tournament under both ATP and WTA; one fixture, one card.
+  const key=m.source+':'+m.fixture_id;
+  if(seen.has(key))continue;
+  const sets=m.tennis?.sets;
+  const scoreKnown=Array.isArray(sets)&&sets.some(s=>Number.isFinite(s?.home)&&Number.isFinite(s?.away));
+  if(!scoreKnown)continue;
+  seen.add(key);out.push(m);
+ }
+ return {matches:out,stamp};
+}
+function betproTennisDirectCard(m){
+ const period=Number(m.period);
+ const label=Number.isInteger(period)&&period>0&&period<=5?'Set '+period:'En cours';
+ return '<div class="betpro-real-live-card" data-sport-key="tennis" data-tennis-fixture="'+esc(String(m.fixture_id))+'">'+
+ '<div class="betpro-real-live-head"><span class="betpro-real-live-flag">EN DIRECT</span><span>Tennis · '+esc(String(m.competition||'Tournoi'))+'</span><span class="betpro-real-live-clock">'+esc(label)+'</span></div>'+
+ '<div class="betpro-real-live-body"><div class="betpro-real-live-name">'+betproFixtureTitle(m.home,m.away,'tennis')+'</div>'+
+ '<div class="betpro-real-live-score">'+betproLiveTennisScoreHtml(m)+'</div>'+
+ '<div class="betpro-real-live-meta"><span>Source : ESPN</span><span>Disponibilité PIWI247 non confirmée</span></div>'+
+ '<div class="betpro-real-live-actions"><button type="button" class="copy-btn" onclick="copyTeamNames(this)" data-home="'+esc(m.home)+'" data-away="'+esc(m.away)+'">'+BETPRO_COPY_ICON_HTML+' Copier</button></div>'+
+ '</div></div>';
+}
+async function betproRunTennisDirectScan(engine){
+ const classic=engine==='classic',btn=document.getElementById(classic?'scan-classic-btn':'scan-btn'),cnt=document.getElementById(classic?'scan-classic-res':'scan-res');
+ const label=document.getElementById(classic?'scan-classic-txt':'scan-btn-txt'),ico=classic?null:document.getElementById('scan-btn-ico');
+ if(!btn||!cnt||!label)return;
+ const seq=++betproTennisDirectRun, previousLabel=label.textContent, previousIcon=ico?.innerHTML, previousClass=btn.className;
+ btn.disabled=true;label.textContent='SCAN TENNIS EN DIRECT…';
+ if(ico)ico.innerHTML='<span class="scan-radar"></span>';
+ cnt.innerHTML='<div class="ls"><div class="sp"></div><p>Vérification des rencontres de tennis en cours…</p></div>';
+ try{
+  const dates=getScanDateParams(),feed=await api('/api/live','GET',null,{timeoutMs:23000,noCache:true});
+  if(seq!==betproTennisDirectRun||liveSportFilter!=='tennis')return;
+  const {matches,stamp}=betproTennisDirectFixtures(feed,dates);
+  const title='<div class="sbar"><span style="font-weight:800">TENNIS EN DIRECT</span><span>'+matches.length+' rencontre(s)</span><span style="margin-left:auto">'+esc(betproClassicDate(new Date(stamp).toISOString()))+'</span></div>';
+  if(!matches.length){
+   const unavailable=(feed.source_warnings||[]).some(w=>/tennis/i.test(String(w)));
+   cnt.innerHTML=title+'<div class="empty"><div class="empty-t">'+(unavailable?'Flux tennis momentanément indisponible.':'Aucune rencontre de tennis en direct avec score confirmé.')+'</div></div>';
+  }else{
+   cnt.innerHTML=title+'<div class="betpro-real-live-grid">'+matches.map(betproTennisDirectCard).join('')+'</div>';
+  }
+ }catch(e){if(seq===betproTennisDirectRun&&liveSportFilter==='tennis')cnt.innerHTML='<div class="empty"><div class="empty-t">Flux tennis momentanément indisponible.</div></div>';}
+ finally{if(seq===betproTennisDirectRun){btn.disabled=false;btn.className=previousClass;label.textContent=previousLabel;if(ico)ico.innerHTML=previousIcon;}}
+}
+
 async function doLiveScan() {
+  if(liveSportFilter==='tennis')return betproRunTennisDirectScan('benter');
   // Une relance annule proprement une éventuelle ancienne exécution orpheline.
   if (liveScanAbortController) liveScanAbortController.abort();
   const scanRun = ++liveScanRunSequence;
@@ -5253,6 +5309,7 @@ function betproClassicIsActionable(match,now=Date.now()){
 
 async function doClassicScan(){
   setBetProEngine('classic');
+  if(liveSportFilter==='tennis')return betproRunTennisDirectScan('classic');
   const seq=++betProClassicScanSeq,btn=document.getElementById('scan-classic-btn'),cnt=document.getElementById('scan-classic-res');if(!cnt||!btn)return;
   btn.disabled=true;document.getElementById('scan-classic-txt').textContent='SCAN CLASSIQUE · AVANT-MATCH';
   cnt.innerHTML='<div class="ls"><div class="sp"></div><p>Récupération des rencontres et comparaison des bookmakers internationaux…</p></div>';
