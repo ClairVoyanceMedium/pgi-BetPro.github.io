@@ -5264,14 +5264,41 @@ function betproIndependentRead(d,f){
 function betproIndependentKey(f){return [f.sport,betproPoissonNormalizeName(f.home),betproPoissonNormalizeName(f.away),f.competition,f.start].join('|');}
 async function betproIndependentFetch(f){
  const key=betproIndependentKey(f),cached=betproIndependentCache.get(key);
- if(cached&&Date.now()-cached.at<15*60000)return cached.promise;
+ if(cached&&Date.now()-cached.at<(cached.ttl||15*60000))return cached.promise;
  if(betproIndependentActive>=3)throw Error('Capacité d’analyse atteinte. Relancer après les analyses en cours.');
  betproIndependentActive++;
- const promise=api('/api/live-analysis','POST',{home:f.home,away:f.away,competition:f.competition,sport:f.sport,minute:0,score_home:0,score_away:0},{timeoutMs:45000,noCache:true}).finally(()=>betproIndependentActive--);
+ const promise=api('/api/live-analysis','POST',{home:f.home,away:f.away,competition:f.competition,sport:f.sport,minute:0,score_home:0,score_away:0,start:f.start,independent_prematch:true},{timeoutMs:45000,noCache:true}).finally(()=>betproIndependentActive--);
  betproIndependentCache.set(key,{at:Date.now(),promise});
  if(betproIndependentCache.size>80)betproIndependentCache.delete(betproIndependentCache.keys().next().value);
- try{return await promise;}catch(e){if(betproIndependentCache.get(key)?.promise===promise)betproIndependentCache.delete(key);throw e;}
+ try{const d=await promise;const item=betproIndependentCache.get(key);if(item?.promise===promise)item.ttl=d?.model||d?.history_only?15*60000:3*60000;return d;}catch(e){if(betproIndependentCache.get(key)?.promise===promise)betproIndependentCache.delete(key);throw e;}
 }
+
+function betproIndependentHistoryRead(d,f){
+ if(!d?.ok||d.history_only!==true||d.model!=null||d.live_verified!==false||d.sport!=='football'||f.sport!=='football')return null;
+ const h=d.history||{},at=Date.parse(d.checked_at||''),start=Date.parse(d.match?.start||''),requested=Date.parse(f.start||'');
+ if(!betproIndependentExactName(h.home_name,f.home)||!betproIndependentExactName(h.away_name,f.away))return null;
+ if(!Number.isFinite(at)||at>Date.now()+30000||Date.now()-at>24*3600000||!Number.isFinite(start)||!Number.isFinite(requested)||Math.abs(start-requested)>15*60000||requested<=Date.now()+120000)return null;
+ if(d.match?.minute!==0||d.match?.score_home!==0||d.match?.score_away!==0||!/^\d{5,15}$/.test(String(d.match?.event_id||'')))return null;
+ const n1=h.home_matches,n2=h.away_matches;
+ if(![n1,n2].every(n=>Number.isInteger(n)&&n>=7&&n<=24))return null;
+ const dates=[Date.parse(h.home_last_match_at||''),Date.parse(h.away_last_match_at||'')];
+ if(dates.some(x=>!Number.isFinite(x)||x>Math.min(Date.now(),requested)-6*3600000||x<Math.min(Date.now(),requested)-360*86400000))return null;
+ const urls=(Array.isArray(d.source_urls)?d.source_urls:[]).filter(u=>{try{const v=new URL(u);return v.protocol==='https:'&&v.hostname==='site.api.espn.com'&&v.pathname.startsWith('/apis/site/v2/sports/soccer/');}catch(_){return false;}});
+ if(!urls.some(u=>u.includes('/eng.fa/scoreboard?'))||new Set(urls.filter(u=>u.includes('/all/teams/')).map(u=>new URL(u).pathname)).size<2)return null;
+ const totals=[h.home_totals,h.away_totals];
+ if(totals.some((t,i)=>!t||!['wins','draws','losses','goals_for','goals_against'].every(k=>Number.isInteger(t[k])&&t[k]>=0)||t.wins+t.draws+t.losses!==[n1,n2][i]||t.goals_for>35*[n1,n2][i]||t.goals_against>35*[n1,n2][i]))return null;
+ return {historyOnly:true,n1,n2,dates,urls,totals,reason:'Historiques toutes compétitions confondues ; niveaux de compétition non comparables. Direction de marché non validée.'};
+}
+function betproIndependentFailure(d){
+ const reason=typeof d?.explanation==='string'?d.explanation.trim().slice(0,240):'';
+ return '<p style="font-size:11px;color:var(--am)">'+esc(reason||'Historique indépendant insuffisant, non récent ou identité non confirmée. La direction de marché n’est pas validée.')+'</p>';
+}
+function betproIndependentRenderHistory(f,r){
+ const format=v=>new Date(v).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'});
+ const scoreStats=t=>t.wins+' V · '+t.draws+' N · '+t.losses+' D · '+t.goals_for+' buts marqués / '+t.goals_against+' encaissés';
+ return '<div style="border-left:3px solid var(--bd);padding:8px 10px;margin-top:8px"><strong style="font-size:11px;color:var(--tx)">HISTORIQUE SPORTIF ESPN VÉRIFIÉ</strong><p style="font-size:12px;margin:5px 0">'+esc(f.home)+': '+r.n1+' rencontres terminées, dernière le '+format(r.dates[0])+'<br>'+esc(scoreStats(r.totals[0]))+'<br>'+esc(f.away)+': '+r.n2+' rencontres terminées, dernière le '+format(r.dates[1])+'<br>'+esc(scoreStats(r.totals[1]))+'</p><p style="font-size:11px;color:var(--mu)">Source : ESPN, maximum 24 rencontres récentes par équipe ; V/N/D d’après les scores enregistrés.</p><p style="font-size:11px;color:var(--am)">'+esc(r.reason)+'</p></div>';
+}
+
 function betproIndependentRender(f,r){
  if(!r)return '<p style="font-size:11px;color:var(--am)">Historique indépendant insuffisant, non récent ou identité non confirmée. La direction de marché n’est pas validée.</p>';
  const pct=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %';
@@ -5286,7 +5313,7 @@ function betproIndependentAttach(body,f){
  const panel=document.createElement('div');panel.className='betpro-independent-panel';panel.style.cssText='margin:8px 0;padding:8px;border:1px solid var(--bd);border-radius:7px';
  const btn=document.createElement('button');btn.type='button';btn.className='btn bs';btn.style.fontSize='10px';btn.textContent='Vérifier avec les statistiques sportives';
  const out=document.createElement('div');out.setAttribute('aria-live','polite');out.style.fontSize='10px';out.hidden=true;
- const run=async()=>{if(btn.disabled||!panel.isConnected)return;btn.disabled=true;btn.textContent='Analyse statistique…';try{const d=await betproIndependentFetch(f);if(panel.isConnected){out.hidden=false;out.innerHTML=betproIndependentRender(f,betproIndependentRead(d,f));}}catch(e){if(panel.isConnected){out.hidden=false;out.textContent='Analyse indépendante indisponible pour le moment.';}}finally{btn.disabled=false;btn.textContent='Actualiser l’analyse statistique';}};
+ const run=async()=>{if(btn.disabled||!panel.isConnected)return;btn.disabled=true;btn.textContent='Analyse statistique…';try{const d=await betproIndependentFetch(f);if(panel.isConnected){out.hidden=false;const model=betproIndependentRead(d,f),history=betproIndependentHistoryRead(d,f);out.innerHTML=model?betproIndependentRender(f,model):history?betproIndependentRenderHistory(f,history):betproIndependentFailure(d);}}catch(e){if(panel.isConnected){out.hidden=false;out.textContent='Analyse indépendante indisponible pour le moment.';}}finally{btn.disabled=false;btn.textContent='Actualiser l’analyse statistique';}};
  btn.addEventListener('click',e=>{e.stopPropagation();void run();});
  panel.append(btn,out);body.appendChild(panel);return run;
 }
